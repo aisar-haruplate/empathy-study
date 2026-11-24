@@ -63,10 +63,10 @@ export const SessionGroupCard: React.FC<SessionGroupCardProps> = ({
   return (
     <>
       <section
-        className={`rounded-3xl overflow-hidden transition-all shadow-studio ${
+        className={`rounded-3xl overflow-hidden transition-all border-0 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] ${
           session.isDuplicate
-            ? 'bg-[#FDF4F3]/50 border-2 border-[#D97A75]'
-            : 'bg-white border border-[#EAE6DF]'
+            ? 'bg-[#FDF4F3]/50 ring-2 ring-[#D97A75]/60'
+            : 'bg-white dark:bg-[#1A201D]'
         }`}
       >
         {/* Highlight Banner if Duplicate Session Detected */}
@@ -195,7 +195,7 @@ export const SessionGroupCard: React.FC<SessionGroupCardProps> = ({
                 type="button"
                 onClick={() => sessionFileInputRef.current?.click()}
                 title={`Upload audio or text directly into ${session.folderName}`}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] sm:text-sm font-semibold text-[#292524] bg-white hover:bg-[#EEF4FB] border border-[#EAE6DF] hover:border-[#528BCA]/45 rounded-full cursor-pointer transition-all whitespace-nowrap"
+                className="border-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] sm:text-sm font-semibold text-[#292524] bg-white hover:bg-[#EEF4FB] rounded-full cursor-pointer transition-all whitespace-nowrap shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
               >
                 <Upload className="w-3.5 h-3.5 text-[#528BCA]" />
                 <span>Upload to {session.folderName}</span>
@@ -208,7 +208,7 @@ export const SessionGroupCard: React.FC<SessionGroupCardProps> = ({
                 type="button"
                 onClick={() => setShowDeleteConfirm(true)}
                 title={`Remove the whole interview session and all its ${session.records.length} recordings`}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] sm:text-sm font-semibold text-[#7A3A36] bg-[#FDF4F3] hover:bg-[#F6BEBA]/70 border border-[#D97A75]/45 rounded-full cursor-pointer transition-all whitespace-nowrap"
+                className="border-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] sm:text-sm font-semibold text-[#7A3A36] bg-[#FDF4F3] hover:bg-[#F6BEBA]/70 rounded-full cursor-pointer transition-all whitespace-nowrap shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
               >
                 <Trash2 className="w-3.5 h-3.5 text-[#D97A75]" />
                 <span className="tabular-nums">Delete Session ({session.records.length})</span>
@@ -218,7 +218,7 @@ export const SessionGroupCard: React.FC<SessionGroupCardProps> = ({
             <button
               type="button"
               onClick={() => setIsExpanded(!isExpanded)}
-              className="flex items-center gap-1 px-3.5 py-1.5 text-[13px] sm:text-sm font-semibold text-[#57534E] hover:text-[#292524] bg-white border border-[#EAE6DF] rounded-full transition-colors cursor-pointer whitespace-nowrap"
+              className="border-0 flex items-center gap-1 px-3.5 py-1.5 text-[13px] sm:text-sm font-semibold text-[#57534E] hover:text-[#292524] bg-white rounded-full transition-colors cursor-pointer whitespace-nowrap shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
             >
               {isExpanded ? (
                 <>
@@ -237,7 +237,7 @@ export const SessionGroupCard: React.FC<SessionGroupCardProps> = ({
           <div className="p-4 sm:p-5 space-y-4">
             {/* Natural Language Meta Data Document Display if present in this session */}
             {session.metaDataRecord && (
-              <div className="bg-[#F2F7FC] border border-[#528BCA]/35 rounded-2xl p-4">
+              <div className="border-0 bg-[#F2F7FC] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] rounded-2xl p-4">
                 <div className="flex items-start justify-between gap-3 mb-2">
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-xl bg-[#528BCA] text-white flex items-center justify-center shrink-0">
@@ -269,7 +269,7 @@ export const SessionGroupCard: React.FC<SessionGroupCardProps> = ({
                 </div>
 
                 {/* Natural language formatted metadata content */}
-                <div className="bg-white rounded-xl p-4 border border-[#EAE6DF] text-base text-[#292524] whitespace-pre-wrap leading-[1.65]">
+                <div className="border-0 bg-white dark:bg-[#1A201D] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] rounded-xl p-4 text-base text-[#292524] whitespace-pre-wrap leading-[1.65]">
                   {session.metaDataRecord.sessionMetadataText ||
                     session.metaDataRecord.transcript ||
                     session.metaDataContent ||
@@ -331,9 +331,9 @@ export const SessionGroupCard: React.FC<SessionGroupCardProps> = ({
       {/* Delete Whole Session Confirmation Modal */}
       {showDeleteConfirm && (
         <div className="fixed inset-0 z-50 bg-[#292524]/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-studio border border-[#EAE6DF] space-y-4">
+          <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl max-w-md w-full p-6 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] space-y-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-[#FDF4F3] border border-[#E89994] text-[#D97A75] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl border-0 bg-[#FDF4F3] text-[#D97A75] flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
               <div className="flex-1">
@@ -352,7 +352,7 @@ export const SessionGroupCard: React.FC<SessionGroupCardProps> = ({
               </button>
             </div>
 
-            <div className="bg-[#FDF4F3] border border-[#D97A75]/40 rounded-2xl p-3.5 text-[15px] text-[#7A3A36] space-y-1.5">
+            <div className="border-0 bg-[#FDF4F3] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] rounded-2xl p-3.5 text-[15px] text-[#7A3A36] space-y-1.5">
               <div className="font-bold flex items-center gap-1.5">
                 <AlertCircle className="w-4 h-4 text-[#D97A75]" />
                 This action will delete all {session.records.length} recording(s):

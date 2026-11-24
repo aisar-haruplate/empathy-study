@@ -571,8 +571,10 @@ export function enforceStrictGrounding(
     const confidence: ADKOTMFieldConfidence =
       raw?.confidence === 'REVIEW_NEEDED' ? 'REVIEW_NEEDED' : 'HIGH';
 
+    const atomicCode = atomizeQuoteScopedCode(code, grounded.matchedText);
+
     result[param.key] = {
-      code,
+      code: atomicCode,
       evidence_quote: grounded.matchedText,
       confidence,
       status: 'STAGED',
@@ -581,7 +583,153 @@ export function enforceStrictGrounding(
     };
   }
 
+  deduplicateSameDimensionOverlaps(result, transcript);
+
   return result;
+}
+
+/**
+ * Splits semicolon-bundled compound AI codes (e.g. "Probiotics; Amway products" or
+ * "Morning; every meal") into a single atomic concept strictly grounded in the card's own quote.
+ */
+function atomizeQuoteScopedCode(code: string, quote: string): string {
+  const trimmed = code.trim();
+  if (!trimmed.includes(';')) return trimmed;
+
+  const parts = trimmed
+    .split(/\s*;\s*/)
+    .map((p) => p.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+
+  if (parts.length <= 1) return parts[0] || trimmed;
+
+  const quoteLower = quote.toLowerCase();
+  const quoteTokens = new Set(
+    quoteLower
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 3)
+  );
+
+  let bestPart = parts[0];
+  let bestScore = -1;
+
+  for (const part of parts) {
+    const partTokens = part
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 3);
+    let score = 0;
+    for (const tok of partTokens) {
+      if (quoteTokens.has(tok) || quoteLower.includes(tok)) {
+        score += 2;
+      } else if (tok.length >= 5 && quoteLower.includes(tok.slice(0, 4))) {
+        score += 1;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestPart = part;
+    }
+  }
+
+  return bestPart;
+}
+
+const CANONICAL_DEDUPE_PRIORITY: Record<string, number> = {
+  brandPreferences: 100,
+  supplementProducts: 95,
+  foodProducts: 92,
+  productsPurchased: 88,
+  productPreference: 75,
+  actionsToSolve: 70,
+  productCategory: 50,
+  dailyRoutine: 95,
+  foodConsumptionBehaviour: 92,
+  shoppingBehaviour: 90,
+  foodPreparation: 85,
+  awarenessLevel: 95,
+  awarenessOnGutHealth: 90,
+  perception: 85,
+  benefitsUnderstood: 80,
+  frequencyOfPurchase: 95,
+  consumptionTiming: 92,
+  timingDuration: 85,
+  familyRole: 95,
+  residentialLocation: 95,
+  householdComposition: 90,
+  ageGroup: 85,
+};
+
+/**
+ * Deduplicates redundant STAGED AI drafts sharing the same ADKOTM dimension and >= 60%
+ * character-span overlap (e.g. preventing multiple O cards like Products Purchased [PP],
+ * Product Category, and Supplement Products from firing on the exact same phrase).
+ */
+function deduplicateSameDimensionOverlaps(
+  fields: Record<string, ADKOTMFieldItem>,
+  transcript: string
+): void {
+  interface GroundedDraft {
+    key: string;
+    dimension: ADKOTMDimensionKey;
+    start: number;
+    end: number;
+    priority: number;
+  }
+
+  const drafts: GroundedDraft[] = [];
+  for (const param of ADKOTM_PARAMETER_CATALOG) {
+    const item = fields[param.key];
+    if (!item || item.status !== 'STAGED' || item.source !== 'transcript' || !item.code || !item.evidence_quote) {
+      continue;
+    }
+    const match = verifyEvidenceQuote(transcript, item.evidence_quote);
+    if (!match || match.end <= match.start) continue;
+    drafts.push({
+      key: param.key,
+      dimension: param.dimension,
+      start: match.start,
+      end: match.end,
+      priority: CANONICAL_DEDUPE_PRIORITY[param.key] ?? 60,
+    });
+  }
+
+  // Keep higher-priority canonical fields first
+  drafts.sort((a, b) => b.priority - a.priority || (a.end - a.start) - (b.end - b.start));
+
+  const kept: GroundedDraft[] = [];
+  for (const cand of drafts) {
+    const candLen = cand.end - cand.start;
+    const duplicateOf = kept.find((k) => {
+      if (k.dimension !== cand.dimension) return false;
+      // Allow canonical macro-product [PP] + specific brand [PP1] to coexist if codes differ
+      const isPpAndBrand =
+        (k.key === 'brandPreferences' && cand.key === 'productsPurchased') ||
+        (k.key === 'productsPurchased' && cand.key === 'brandPreferences');
+      if (isPpAndBrand) {
+        const kCode = (fields[k.key]?.code || '').toLowerCase().trim();
+        const cCode = (fields[cand.key]?.code || '').toLowerCase().trim();
+        if (kCode && cCode && kCode !== cCode) return false;
+      }
+
+      const overlap = Math.min(k.end, cand.end) - Math.max(k.start, cand.start);
+      if (overlap <= 0) return false;
+      const minLen = Math.min(k.end - k.start, candLen);
+      return minLen > 0 && overlap / minLen >= 0.6;
+    });
+
+    if (duplicateOf) {
+      fields[cand.key] = {
+        code: null,
+        evidence_quote: null,
+        confidence: 'NULL',
+        status: 'STAGED',
+        reasoning: null,
+      };
+    } else {
+      kept.push(cand);
+    }
+  }
 }
 
 function splitArrayCode(code: string | null): string[] | null {
@@ -853,6 +1001,15 @@ export function isHumanVerifiedRecord(record: InterviewRecord): boolean {
   return computeReviewProgress(record).status === 'human_verified';
 }
 
+export interface TranscriptHighlightLayer {
+  fieldKey: string;
+  dimension: ADKOTMDimensionKey;
+  label: string;
+  start: number;
+  end: number;
+  priority: number;
+}
+
 export interface TranscriptHighlightSegment {
   text: string;
   start: number;
@@ -860,12 +1017,16 @@ export interface TranscriptHighlightSegment {
   fieldKey?: string;
   fieldKeys?: string[];
   dimension?: ADKOTMDimensionKey;
+  dimensions?: ADKOTMDimensionKey[];
+  layers?: TranscriptHighlightLayer[];
   label?: string;
 }
 
 /**
- * Builds non-overlapping transcript segments with active evidence_quote highlights mapped to ADKOTM dimensions.
- * Tracks all fieldKeys whose quotes match or fall within each rendered span so hover-sync works for shared quotes.
+ * Builds character-offset interval transcript segments with full support for overlapping
+ * and nested multi-category ADKOTM evidence_quote highlights (e.g., an Object [O] phrase
+ * nested inside an Activity [A] clause).
+ * Outer spans supply the primary background tint while nested granular spans layer on top.
  */
 export function buildTranscriptHighlightSegments(
   transcript: string,
@@ -876,28 +1037,23 @@ export function buildTranscriptHighlightSegments(
     return [{ text: transcript, start: 0, end: transcript.length }];
   }
 
-  interface SpanCandidate {
-    start: number;
-    end: number;
-    fieldKey: string;
-    fieldKeys: string[];
-    dimension: ADKOTMDimensionKey;
-    label: string;
-    priority: number;
-  }
-
-  const candidates: SpanCandidate[] = [];
+  const candidates: TranscriptHighlightLayer[] = [];
   for (const param of ADKOTM_PARAMETER_CATALOG) {
     const item = fieldStates[param.key];
     if (!item || item.status === 'REJECTED' || !sanitizeCodeValue(item.code)) continue;
     if (item.source === 'filename_metadata' || item.source === 'session_metadata') continue;
     const match = verifyEvidenceQuote(transcript, item.evidence_quote);
-    if (match) {
+    if (match && match.end > match.start) {
+      let spanStart = Math.max(0, Math.min(transcript.length, match.start));
+      let spanEnd = Math.max(spanStart, Math.min(transcript.length, match.end));
+      while (spanStart < spanEnd && /\s/.test(transcript[spanStart])) spanStart++;
+      while (spanEnd > spanStart && /\s/.test(transcript[spanEnd - 1])) spanEnd--;
+      if (spanEnd <= spanStart) continue;
+
       candidates.push({
-        start: match.start,
-        end: match.end,
+        start: spanStart,
+        end: spanEnd,
         fieldKey: param.key,
-        fieldKeys: [param.key],
         dimension: param.dimension,
         label: param.label,
         priority: item.status === 'ACCEPTED' || item.status === 'MANUAL' ? 2 : 1,
@@ -905,51 +1061,96 @@ export function buildTranscriptHighlightSegments(
     }
   }
 
-  // Sort by start ascending, higher priority / longer spans first
-  candidates.sort((a, b) => a.start - b.start || b.priority - a.priority || (b.end - b.start) - (a.end - a.start));
-
-  const nonOverlapping: SpanCandidate[] = [];
-  let cursor = 0;
-  for (const cand of candidates) {
-    if (cand.start >= cursor) {
-      nonOverlapping.push(cand);
-      cursor = cand.end;
-    } else if (nonOverlapping.length > 0) {
-      const prev = nonOverlapping[nonOverlapping.length - 1];
-      if (cand.start < prev.end && !prev.fieldKeys.includes(cand.fieldKey)) {
-        prev.fieldKeys.push(cand.fieldKey);
-      }
-    }
+  if (candidates.length === 0) {
+    return [{ text: transcript, start: 0, end: transcript.length }];
   }
+
+  // Collect all unique character-offset breakpoints across transcript and every highlight span
+  const pointSet = new Set<number>([0, transcript.length]);
+  for (const cand of candidates) {
+    pointSet.add(Math.max(0, Math.min(transcript.length, cand.start)));
+    pointSet.add(Math.max(0, Math.min(transcript.length, cand.end)));
+  }
+  const breakpoints = Array.from(pointSet).sort((a, b) => a - b);
 
   const segments: TranscriptHighlightSegment[] = [];
-  let pos = 0;
-  for (const span of nonOverlapping) {
-    if (span.start > pos) {
+
+  for (let i = 0; i < breakpoints.length - 1; i++) {
+    const segStart = breakpoints[i];
+    const segEnd = breakpoints[i + 1];
+    if (segEnd <= segStart) continue;
+
+    const covering = candidates.filter((c) => c.start <= segStart && c.end >= segEnd);
+    if (covering.length === 0) {
       segments.push({
-        text: transcript.slice(pos, span.start),
-        start: pos,
-        end: span.start,
+        text: transcript.slice(segStart, segEnd),
+        start: segStart,
+        end: segEnd,
+      });
+      continue;
+    }
+
+    // Order outermost (longest) spans first so outer behavioral clauses provide the soft tint
+    // and nested granular phrases layer cleanly on top with accent underlines/badges.
+    const orderedLayers = [...covering].sort(
+      (a, b) =>
+        (b.end - b.start) - (a.end - a.start) ||
+        b.priority - a.priority ||
+        a.start - b.start
+    );
+
+    const primary = orderedLayers[0];
+    const fieldKeys = orderedLayers.map((l) => l.fieldKey);
+    const dimensions: ADKOTMDimensionKey[] = [];
+    for (const layer of orderedLayers) {
+      if (!dimensions.includes(layer.dimension)) {
+        dimensions.push(layer.dimension);
+      }
+    }
+
+    // Strip leading/trailing whitespace from highlighted interval edges so spaces and line breaks
+    // never render as orphaned colored slivers at line ends or before the next phrase.
+    let trimStart = segStart;
+    let trimEnd = segEnd;
+    while (trimStart < trimEnd && /\s/.test(transcript[trimStart])) trimStart++;
+    while (trimEnd > trimStart && /\s/.test(transcript[trimEnd - 1])) trimEnd--;
+
+    if (trimEnd <= trimStart) {
+      segments.push({
+        text: transcript.slice(segStart, segEnd),
+        start: segStart,
+        end: segEnd,
+      });
+      continue;
+    }
+
+    if (trimStart > segStart) {
+      segments.push({
+        text: transcript.slice(segStart, trimStart),
+        start: segStart,
+        end: trimStart,
       });
     }
-    segments.push({
-      text: transcript.slice(span.start, span.end),
-      start: span.start,
-      end: span.end,
-      fieldKey: span.fieldKey,
-      fieldKeys: span.fieldKeys,
-      dimension: span.dimension,
-      label: span.label,
-    });
-    pos = span.end;
-  }
 
-  if (pos < transcript.length) {
     segments.push({
-      text: transcript.slice(pos),
-      start: pos,
-      end: transcript.length,
+      text: transcript.slice(trimStart, trimEnd),
+      start: trimStart,
+      end: trimEnd,
+      fieldKey: primary.fieldKey,
+      fieldKeys,
+      dimension: primary.dimension,
+      dimensions,
+      layers: orderedLayers,
+      label: primary.label,
     });
+
+    if (trimEnd < segEnd) {
+      segments.push({
+        text: transcript.slice(trimEnd, segEnd),
+        start: trimEnd,
+        end: segEnd,
+      });
+    }
   }
 
   return segments;
@@ -1383,53 +1584,113 @@ const TAXONOMY_MACRO_RULES: MacroRule[] = [
 /**
  * Scans across decoded records to propose cross-interview standardization for Products Purchased [PP]
  * without losing brand granularity in Brand Preferences [PP1].
+ * Deduplicates by (recordId, normalizedSourceTag) so a single record's source tag never produces
+ * two conflicting overwrite proposals simultaneously, using PP1 brand context and specificity scoring
+ * to resolve the single highest-confidence canonical target.
  */
 export function proposeTaxonomyNormalizations(records: InterviewRecord[]): TaxonomyMergeProposal[] {
-  const proposals: TaxonomyMergeProposal[] = [];
+  const ruleBuckets = new Map<
+    string,
+    {
+      rule: MacroRule;
+      affectedIds: string[];
+      affectedNames: string[];
+      originalSet: Set<string>;
+      preservedBrands: Record<string, string>;
+    }
+  >();
 
-  for (const rule of TAXONOMY_MACRO_RULES) {
-    const affectedIds: string[] = [];
-    const affectedNames: string[] = [];
-    const originalSet = new Set<string>();
-    const preservedBrands: Record<string, string> = {};
+  const claimedRecordSourceKeys = new Set<string>();
 
-    for (const r of records) {
-      if (!isAnalysisEligibleRecord(r) || !r.adkotmDecode) continue;
-      const pp = sanitizeCodeValue(r.adkotmDecode.postAnalysisCodes?.PP || r.adkotmDecode.objects?.productsPurchased);
-      if (!pp) continue;
+  for (const r of records) {
+    if (!isAnalysisEligibleRecord(r) || !r.adkotmDecode) continue;
+    const pp = sanitizeCodeValue(r.adkotmDecode.postAnalysisCodes?.PP || r.adkotmDecode.objects?.productsPurchased);
+    if (!pp) continue;
 
-      if (rule.matchPP.test(pp) && pp !== rule.normalizedPP) {
-        affectedIds.push(r.id);
-        affectedNames.push(stripRecordingExtension(r.fileName));
-        originalSet.add(pp);
+    const normalizedSourceKey = `${r.id}::${pp.toLowerCase().replace(/\s+/g, ' ').trim()}`;
+    if (claimedRecordSourceKeys.has(normalizedSourceKey)) continue;
 
-        // Preserve any brand names found in PP alongside existing PP1
-        const existingPP1 = sanitizeCodeValue(r.adkotmDecode.postAnalysisCodes?.PP1 || r.adkotmDecode.objects?.brandPreferences);
-        const brandTokens = new Set<string>(
-          existingPP1
-            ? existingPP1.split(/[,;]+/).map((s) => s.trim()).filter(Boolean)
-            : []
-        );
-        for (const be of rule.brandExtractors) {
-          if (be.pattern.test(pp)) {
-            brandTokens.add(be.brand);
-          }
-        }
-        if (brandTokens.size > 0) {
-          preservedBrands[r.id] = Array.from(brandTokens).join(', ');
-        }
+    const existingPP1 = sanitizeCodeValue(
+      r.adkotmDecode.postAnalysisCodes?.PP1 || r.adkotmDecode.objects?.brandPreferences
+    );
+
+    const matchingRules = TAXONOMY_MACRO_RULES.filter(
+      (rule) => rule.matchPP.test(pp) && pp !== rule.normalizedPP
+    );
+    if (matchingRules.length === 0) continue;
+
+    // Score matching rules using preserved PP1 brand context + exact macro match so compound labels
+    // like "Yogurt and Probiotic Drinks" (with PP1: "Yakult") resolve to one canonical target cleanly.
+    let bestRule = matchingRules[0];
+    let bestScore = -1;
+
+    for (const rule of matchingRules) {
+      let score = 0;
+      for (const be of rule.brandExtractors) {
+        if (existingPP1 && be.pattern.test(existingPP1)) score += 5;
+        if (be.pattern.test(pp)) score += 4;
+      }
+      if (pp.toLowerCase().includes(rule.normalizedPP.toLowerCase())) {
+        score += 2;
+      }
+      const globalMatch = new RegExp(rule.matchPP.source, 'gi');
+      const matches = pp.match(globalMatch);
+      score += matches ? matches.length : 1;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestRule = rule;
       }
     }
 
-    if (affectedIds.length > 0) {
+    claimedRecordSourceKeys.add(normalizedSourceKey);
+
+    let bucket = ruleBuckets.get(bestRule.id);
+    if (!bucket) {
+      bucket = {
+        rule: bestRule,
+        affectedIds: [],
+        affectedNames: [],
+        originalSet: new Set<string>(),
+        preservedBrands: {},
+      };
+      ruleBuckets.set(bestRule.id, bucket);
+    }
+
+    bucket.affectedIds.push(r.id);
+    bucket.affectedNames.push(stripRecordingExtension(r.fileName));
+    bucket.originalSet.add(pp);
+
+    // Preserve any brand names found in PP alongside existing PP1 across all rules
+    const brandTokens = new Set<string>(
+      existingPP1
+        ? existingPP1.split(/[,;]+/).map((s) => s.trim()).filter(Boolean)
+        : []
+    );
+    for (const rule of TAXONOMY_MACRO_RULES) {
+      for (const be of rule.brandExtractors) {
+        if (be.pattern.test(pp)) {
+          brandTokens.add(be.brand);
+        }
+      }
+    }
+    if (brandTokens.size > 0) {
+      bucket.preservedBrands[r.id] = Array.from(brandTokens).join(', ');
+    }
+  }
+
+  const proposals: TaxonomyMergeProposal[] = [];
+  for (const rule of TAXONOMY_MACRO_RULES) {
+    const bucket = ruleBuckets.get(rule.id);
+    if (bucket && bucket.affectedIds.length > 0) {
       proposals.push({
         id: rule.id,
         field: 'PP',
-        originalValues: Array.from(originalSet),
+        originalValues: Array.from(bucket.originalSet),
         normalizedValue: rule.normalizedPP,
-        preservedBrands,
-        affectedRecordIds: affectedIds,
-        affectedFileNames: affectedNames,
+        preservedBrands: bucket.preservedBrands,
+        affectedRecordIds: bucket.affectedIds,
+        affectedFileNames: bucket.affectedNames,
         reason: rule.reason,
       });
     }

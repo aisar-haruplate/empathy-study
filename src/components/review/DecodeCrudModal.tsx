@@ -267,7 +267,7 @@ export const DecodeCrudModal: React.FC<DecodeCrudModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-[#292524]/45 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-[#FFFFFF] rounded-3xl border border-[#EAE6DF] shadow-studio w-full max-w-3xl overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-200 flex flex-col max-h-[92vh]">
+      <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] w-full max-w-3xl overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-200 flex flex-col max-h-[92vh]">
         {/* Header */}
         <div className="px-6 py-4 border-b border-[#EAE6DF] bg-[#F7F5F0] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -349,7 +349,7 @@ export const DecodeCrudModal: React.FC<DecodeCrudModalProps> = ({
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-base bg-[#F3F5FD]/60 p-4 rounded-2xl border border-[#7C8CE0]/30">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-base border-0 bg-[#F3F5FD]/60 dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-4 rounded-2xl">
               <div>
                 <label className="block text-[13px] font-semibold text-[#33418A] mb-1">
                   FR: Family Role (Demographic)
@@ -430,7 +430,7 @@ export const DecodeCrudModal: React.FC<DecodeCrudModalProps> = ({
               </span>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-base">
-                <div className="p-2.5 rounded-2xl bg-[#F2F7FC] border border-[#528BCA]/25">
+                <div className="p-2.5 rounded-2xl border-0 bg-[#F2F7FC] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)]">
                   <label className="block text-[13px] font-semibold text-[#234B78] mb-1">
                     AW: Gut Health [K]
                   </label>
@@ -443,7 +443,7 @@ export const DecodeCrudModal: React.FC<DecodeCrudModalProps> = ({
                   />
                 </div>
 
-                <div className="p-2.5 rounded-2xl bg-[#FEFBEB] border border-[#F7D147]/40">
+                <div className="p-2.5 rounded-2xl border-0 bg-[#FEFBEB] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)]">
                   <label className="block text-[13px] font-semibold text-[#6B5306] mb-1">
                     PP: Products [O]
                   </label>
@@ -456,7 +456,7 @@ export const DecodeCrudModal: React.FC<DecodeCrudModalProps> = ({
                   />
                 </div>
 
-                <div className="p-2.5 rounded-2xl bg-[#FEFBEB] border border-[#F7D147]/40">
+                <div className="p-2.5 rounded-2xl border-0 bg-[#FEFBEB] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)]">
                   <label className="block text-[13px] font-semibold text-[#6B5306] mb-1">
                     PP1: Brands [O]
                   </label>
@@ -469,7 +469,7 @@ export const DecodeCrudModal: React.FC<DecodeCrudModalProps> = ({
                   />
                 </div>
 
-                <div className="p-2.5 rounded-2xl bg-[#EEF4FB] border border-[#528BCA]/35">
+                <div className="p-2.5 rounded-2xl border-0 bg-[#EEF4FB] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)]">
                   <label className="block text-[13px] font-semibold text-[#7A3A36] mb-1">
                     IL: Venue [M]
                   </label>
@@ -556,7 +556,7 @@ export const DecodeCrudModal: React.FC<DecodeCrudModalProps> = ({
                 type="button"
                 onClick={handleAddQuote}
                 aria-label="Add evidence quote"
-                className="px-3.5 py-2 bg-[#F7F5F0] hover:bg-[#EAE6DF] text-[#292524] border border-[#EAE6DF] rounded-full text-sm font-bold cursor-pointer shrink-0 transition-colors"
+                className="border-0 px-3.5 py-2 bg-[#F7F5F0] hover:bg-[#EAE6DF] text-[#292524] rounded-full text-sm font-bold cursor-pointer shrink-0 transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
               >
                 <Plus className="w-4 h-4" />
               </button>
@@ -567,7 +567,7 @@ export const DecodeCrudModal: React.FC<DecodeCrudModalProps> = ({
                 {quotes.map((q, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between text-base leading-[1.65] p-2.5 rounded-2xl bg-[#F7F5F0]/70 border border-[#EAE6DF]"
+                    className="flex items-center justify-between text-base leading-[1.65] p-2.5 rounded-2xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)]"
                   >
                     <div className="min-w-0 flex-1 flex items-center gap-2">
                       <span className="px-2.5 py-0.5 rounded-full text-[13px] font-mono font-bold bg-[#F2F7FC] text-[#234B78] border border-[#528BCA]/30 shrink-0">
@@ -601,7 +601,7 @@ export const DecodeCrudModal: React.FC<DecodeCrudModalProps> = ({
             </button>
 
             {showDeepDimensions && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 p-3.5 bg-[#F7F5F0]/80 rounded-2xl border border-[#EAE6DF] text-base">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 p-3.5 border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] rounded-2xl text-base">
                 <div>
                   <label className="block text-[13px] font-semibold text-[#1E4D42] mb-1">
                     A: Daily Routine

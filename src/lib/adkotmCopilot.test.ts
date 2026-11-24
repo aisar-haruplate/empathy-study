@@ -87,6 +87,52 @@ test('enforceStrictGrounding nulls ungrounded fields and falls back IL from file
   assert.equal(grounded.interviewLocation.source, 'filename_metadata');
 });
 
+test('enforceStrictGrounding atomizes semicolon-bundled codes and deduplicates >= 60% same-dimension overlaps', () => {
+  const transcript = 'i take one in the morning. one dose of probiotics. Amway has many products.';
+  const grounded = enforceStrictGrounding(
+    {
+      supplementProducts: {
+        code: 'Probiotics; Amway products',
+        evidence_quote: 'one dose of probiotics.',
+        confidence: 'HIGH',
+      },
+      productCategory: {
+        code: 'probiotic',
+        evidence_quote: 'one dose of probiotics.',
+        confidence: 'HIGH',
+      },
+      productsPurchased: {
+        code: 'Dietary Supplements',
+        evidence_quote: 'one dose of probiotics.',
+        confidence: 'HIGH',
+      },
+      brandPreferences: {
+        code: 'Amway',
+        evidence_quote: 'Amway',
+        confidence: 'HIGH',
+      },
+      consumptionTiming: {
+        code: 'Morning; every meal',
+        evidence_quote: 'in the morning',
+        confidence: 'HIGH',
+      },
+    },
+    transcript,
+    'Jaya Grocer Elmina Lakeside Mall (3) 10-29.m4a'
+  );
+
+  // Semicolon-bundled cross-sentence leak must be atomized to quote-grounded clause only
+  assert.equal(grounded.supplementProducts.code, 'Probiotics');
+  assert.equal(grounded.consumptionTiming.code, 'Morning');
+
+  // Redundant same-dimension O overlaps on the exact same phrase must be deduplicated
+  assert.equal(grounded.productCategory.code, null);
+  assert.equal(grounded.productsPurchased.code, null);
+
+  // Distinct brand (PP1) on non-overlapping phrase must be preserved
+  assert.equal(grounded.brandPreferences.code, 'Amway');
+});
+
 test('syncFlatDecodeFromFieldStates keeps REJECTED fields out of flat postAnalysisCodes', () => {
   const synced = syncFlatDecodeFromFieldStates({
     productsPurchased: {
@@ -248,9 +294,42 @@ test('proposeTaxonomyNormalizations and applyTaxonomyNormalizations standardize 
   const updated = applyTaxonomyNormalizations([r1], proposals, [proposals[0].id]);
   assert.equal(updated[0].adkotmDecode?.postAnalysisCodes.PP, 'Probiotic Drinks');
   assert.equal(updated[0].adkotmDecode?.postAnalysisCodes.PP1, 'Vitagen, Yakult');
+
+  // Compound source label matching 2 rules must NEVER generate two conflicting overwrite proposals
+  const r2: InterviewRecord = {
+    id: 'r2',
+    fileName: 'Lotus Cheras (6) 10/29.m4a',
+    fileType: 'audio',
+    mimeType: 'audio/mp4',
+    source: 'local_upload',
+    uploadedAt: 2,
+    status: 'completed',
+    transcript: 'We buy yogurt and Yakult.',
+    decodeStatus: 'decoded',
+    reviewStatus: 'needs_review',
+    adkotmDecode: syncFlatDecodeFromFieldStates({
+      productsPurchased: {
+        code: 'Yogurt and Probiotic Drinks',
+        evidence_quote: 'buy yogurt and Yakult',
+        confidence: 'HIGH',
+        status: 'STAGED',
+      },
+      brandPreferences: {
+        code: 'Yakult',
+        evidence_quote: 'Yakult',
+        confidence: 'HIGH',
+        status: 'STAGED',
+      },
+    }),
+  };
+
+  const r2Proposals = proposeTaxonomyNormalizations([r2]);
+  assert.equal(r2Proposals.length, 1);
+  assert.equal(r2Proposals[0].normalizedValue, 'Probiotic Drinks');
+  assert.equal(r2Proposals[0].preservedBrands['r2'], 'Yakult');
 });
 
-test('buildTranscriptHighlightSegments attaches fieldKeys for partially overlapping spans', () => {
+test('buildTranscriptHighlightSegments splits partially overlapping and nested multi-category spans cleanly', () => {
   const transcript = 'We usually buy Yakult for our child every weekend.';
   const segments = buildTranscriptHighlightSegments(transcript, {
     productsPurchased: {
@@ -268,9 +347,59 @@ test('buildTranscriptHighlightSegments attaches fieldKeys for partially overlapp
   });
 
   const highlighted = segments.filter((s) => s.fieldKey);
-  assert.equal(highlighted.length, 1);
-  assert.ok(highlighted[0].fieldKeys?.includes('productsPurchased'));
-  assert.ok(highlighted[0].fieldKeys?.includes('brandPreferences'));
+  assert.equal(highlighted.length, 3);
+  assert.equal(highlighted[0].text, 'usually buy');
+  assert.deepEqual(highlighted[0].fieldKeys, ['productsPurchased']);
+  assert.equal(highlighted[1].text, 'Yakult for our child');
+  assert.ok(highlighted[1].fieldKeys?.includes('productsPurchased'));
+  assert.ok(highlighted[1].fieldKeys?.includes('brandPreferences'));
+  assert.equal(highlighted[2].text, 'every weekend.');
+  assert.deepEqual(highlighted[2].fieldKeys, ['brandPreferences']);
+  // Ensure no highlighted segment starts or ends with whitespace or is pure whitespace
+  for (const h of highlighted) {
+    assert.equal(h.text, h.text.trim());
+    assert.ok(h.text.length > 0);
+  }
+
+  // Nested multi-category overlap: Object (O) phrases inside Activity (A) clauses
+  const nestedTranscript =
+    'i take one in the morning. one dose of probiotics. when i eat alone, i make sure to have vegetables.';
+  const nestedSegments = buildTranscriptHighlightSegments(nestedTranscript, {
+    dailyRoutine: {
+      code: 'Morning probiotic intake',
+      evidence_quote: 'i take one in the morning. one dose of probiotics.',
+      confidence: 'HIGH',
+      status: 'STAGED',
+    },
+    supplementProducts: {
+      code: 'Probiotics',
+      evidence_quote: 'dose of probiotics',
+      confidence: 'HIGH',
+      status: 'STAGED',
+    },
+    foodConsumptionBehaviour: {
+      code: 'Includes vegetables when eating alone',
+      evidence_quote: 'when i eat alone, i make sure to have vegetables.',
+      confidence: 'HIGH',
+      status: 'STAGED',
+    },
+    foodProducts: {
+      code: 'Vegetables',
+      evidence_quote: 'vegetables',
+      confidence: 'HIGH',
+      status: 'STAGED',
+    },
+  });
+
+  const probioticsSeg = nestedSegments.find((s) => s.text === 'dose of probiotics');
+  assert.ok(probioticsSeg);
+  assert.deepEqual(probioticsSeg.dimensions, ['A', 'O']);
+  assert.deepEqual(probioticsSeg.fieldKeys, ['dailyRoutine', 'supplementProducts']);
+
+  const vegSeg = nestedSegments.find((s) => s.text === 'vegetables');
+  assert.ok(vegSeg);
+  assert.deepEqual(vegSeg.dimensions, ['A', 'O']);
+  assert.deepEqual(vegSeg.fieldKeys, ['foodConsumptionBehaviour', 'foodProducts']);
 });
 
 test('resolveFieldSpanOffsets, snapCropBoundaryToWord, and nudgeSpanBoundary trim spans cleanly', () => {

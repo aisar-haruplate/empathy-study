@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowUpDown, Search } from 'lucide-react';
 import { SortMode } from '../../types';
+import { SlidingPillTabs } from '../ui/SlidingPillTabs';
 
 interface SortBarProps {
   totalCount: number;
@@ -26,7 +27,7 @@ export const SortBar: React.FC<SortBarProps> = ({
   onToggleGroupByFolder,
 }) => {
   return (
-    <div className="bg-[#F2F5F3] rounded-3xl p-4 mb-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div className="border-0 bg-[#F2F5F3] dark:bg-[#222926] rounded-3xl p-4 mb-4 shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] flex flex-col md:flex-row md:items-center justify-between gap-3">
       {/* Title & Count Badge */}
       <div className="flex items-center gap-2.5 flex-wrap">
         <h3 className="font-heading text-2xl font-medium text-[#1C1B1F] tracking-[-0.01em]">
@@ -37,17 +38,21 @@ export const SortBar: React.FC<SortBarProps> = ({
         </span>
 
         {onToggleGroupByFolder && (
-          <button
-            type="button"
-            onClick={onToggleGroupByFolder}
-            className={`min-h-[44px] sm:ml-1 px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] cursor-pointer whitespace-nowrap active:scale-95 ${
-              groupByFolder
-                ? 'bg-[#DCE8F7] text-[#132B47]'
-                : 'bg-[#E7ECE9] text-[#444846] hover:bg-[#528BCA]/10 hover:text-[#1C1B1F]'
-            }`}
-          >
-            {groupByFolder ? '✓ Grouped by Date Folder' : 'Flat List View'}
-          </button>
+          <SlidingPillTabs
+            ariaLabel="Transcript grouping view"
+            size="sm"
+            value={groupByFolder ? 'folders' : 'flat'}
+            onChange={(val) => {
+              if ((val === 'folders') !== groupByFolder) {
+                onToggleGroupByFolder();
+              }
+            }}
+            className="sm:ml-1 bg-[#E7ECE9] dark:bg-[#1A201D]"
+            items={[
+              { value: 'folders', label: 'Date Folders' },
+              { value: 'flat', label: 'Flat List' },
+            ]}
+          />
         )}
       </div>
 
@@ -65,42 +70,19 @@ export const SortBar: React.FC<SortBarProps> = ({
           />
         </div>
 
-        {/* Material You Tonal Type Filter */}
-        <div className="flex items-center rounded-full bg-[#E7ECE9] p-1 text-sm">
-          <button
-            type="button"
-            onClick={() => onTypeFilterChange('all')}
-            className={`min-h-[36px] px-3.5 py-1 rounded-full text-sm font-medium transition-all cursor-pointer active:scale-95 ${
-              typeFilter === 'all'
-                ? 'bg-[#528BCA] text-white shadow-2xs'
-                : 'text-[#444846] hover:text-[#1C1B1F] hover:bg-[#528BCA]/10'
-            }`}
-          >
-            All
-          </button>
-          <button
-            type="button"
-            onClick={() => onTypeFilterChange('audio')}
-            className={`min-h-[36px] px-3.5 py-1 rounded-full text-sm font-medium transition-all cursor-pointer whitespace-nowrap active:scale-95 ${
-              typeFilter === 'audio'
-                ? 'bg-[#528BCA] text-white shadow-2xs'
-                : 'text-[#444846] hover:text-[#1C1B1F] hover:bg-[#528BCA]/10'
-            }`}
-          >
-            MP3 / Audio
-          </button>
-          <button
-            type="button"
-            onClick={() => onTypeFilterChange('text')}
-            className={`min-h-[36px] px-3.5 py-1 rounded-full text-sm font-medium transition-all cursor-pointer whitespace-nowrap active:scale-95 ${
-              typeFilter === 'text'
-                ? 'bg-[#528BCA] text-white shadow-2xs'
-                : 'text-[#444846] hover:text-[#1C1B1F] hover:bg-[#528BCA]/10'
-            }`}
-          >
-            Text Docs
-          </button>
-        </div>
+        {/* Material You Gliding Type Filter */}
+        <SlidingPillTabs
+          ariaLabel="Filter transcripts by file type"
+          size="sm"
+          value={typeFilter}
+          onChange={onTypeFilterChange}
+          className="bg-[#E7ECE9] dark:bg-[#1A201D]"
+          items={[
+            { value: 'all', label: 'All' },
+            { value: 'audio', label: 'MP3 / Audio' },
+            { value: 'text', label: 'Text Docs' },
+          ]}
+        />
 
         {/* Sort Dropdown / Selector */}
         <div className="min-h-[44px] flex items-center gap-1.5 bg-[#E7ECE9] rounded-full px-4 py-2">

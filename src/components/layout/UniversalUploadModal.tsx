@@ -291,7 +291,7 @@ export const UniversalUploadModal: React.FC<UniversalUploadModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-[#292524]/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-[#FFFFFF] rounded-3xl border border-[#EAE6DF] shadow-studio w-full max-w-2xl overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-200">
+      <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] w-full max-w-2xl overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-200">
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-[#EAE6DF] bg-[#F7F5F0] flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -421,7 +421,7 @@ export const UniversalUploadModal: React.FC<UniversalUploadModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold rounded-full bg-[#F2F7FC] hover:bg-[#528BCA]/15 text-[#234B78] border border-[#528BCA]/30 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                  className="border-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold rounded-full bg-[#F2F7FC] hover:bg-[#528BCA]/15 text-[#234B78] cursor-pointer whitespace-nowrap shrink-0 transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                 >
                   <Upload className="w-3.5 h-3.5" /> Select Text File from Computer
                 </button>
@@ -492,7 +492,7 @@ export const UniversalUploadModal: React.FC<UniversalUploadModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold rounded-full bg-[#F2F7FC] hover:bg-[#528BCA]/15 text-[#234B78] border border-[#528BCA]/30 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                  className="border-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold rounded-full bg-[#F2F7FC] hover:bg-[#528BCA]/15 text-[#234B78] cursor-pointer whitespace-nowrap shrink-0 transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                 >
                   <Upload className="w-3.5 h-3.5" /> Upload Cleaned File
                 </button>
@@ -552,7 +552,7 @@ export const UniversalUploadModal: React.FC<UniversalUploadModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold rounded-full bg-[#F2F7FC] hover:bg-[#528BCA]/15 text-[#234B78] border border-[#528BCA]/30 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                  className="border-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold rounded-full bg-[#F2F7FC] hover:bg-[#528BCA]/15 text-[#234B78] cursor-pointer whitespace-nowrap shrink-0 transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                 >
                   <Upload className="w-3.5 h-3.5" /> Upload ADKOTM JSON
                 </button>
@@ -730,10 +730,10 @@ export const UniversalUploadModal: React.FC<UniversalUploadModalProps> = ({
                       key={t}
                       type="button"
                       onClick={() => setM4Tier(t)}
-                      className={`py-2 px-1 text-[13px] font-bold rounded-full border text-center transition-all cursor-pointer ${
+                      className={`border-0 py-2 px-1 text-[13px] font-bold rounded-full text-center transition-all cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                         m4Tier === t
-                          ? 'bg-[#292524] text-white border-[#292524] shadow-2xs'
-                          : 'bg-[#F7F5F0] text-[#57534E] border-[#EAE6DF] hover:bg-[#EAE6DF]/60'
+                          ? 'border-0 bg-[#292524] text-white shadow-2xs'
+                          : 'border-0 bg-[#F7F5F0] text-[#57534E] hover:bg-[#EAE6DF]/60 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
                       }`}
                     >
                       {t === 'null' ? 'null' : t}

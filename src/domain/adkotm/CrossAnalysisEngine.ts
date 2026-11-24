@@ -6,6 +6,11 @@ import type {
   InterviewSession,
   SpendingPowerAnalysis,
 } from '../../types';
+import {
+  matchesNormalizedSignal,
+  recordMatchesNormalizedSignal,
+} from '../../lib/decodeAnalytics';
+import { splitVenueLocations } from '../../lib/designSystem';
 
 export interface DimensionScoreDetail {
   dimension: ADKOTMDimensionKey;
@@ -47,6 +52,13 @@ export interface CrossAnalysisComputedRow {
   verbatimEvidence: VerbatimEvidenceItem[];
 }
 
+export interface CrossAnalysisSignalFilter {
+  dimension: ADKOTMDimensionKey;
+  fieldKey?: string;
+  shortCode: string;
+  label: string;
+}
+
 export interface CrossAnalysisSlicerState {
   tier: string; // 'ALL' | '__NULL__' | specific tier
   FR: string; // 'ALL' | '__NULL__' | specific value
@@ -55,6 +67,7 @@ export interface CrossAnalysisSlicerState {
   PP: string;
   hideNulls: boolean;
   search: string;
+  signalFilter?: CrossAnalysisSignalFilter | null;
 }
 
 export interface BarDistributionDatum {
@@ -579,7 +592,14 @@ export class CrossAnalysisEngine {
       }
 
       const stated = scored.strength !== null;
-      const earned = stated ? Math.round((scored.strength as number) * weight) : 0;
+      const polarity = formula.dimensionPolarities?.[dim] || 'driver';
+      const adjustedStrength =
+        stated && scored.strength !== null
+          ? polarity === 'barrier'
+            ? Math.max(0, 1 - scored.strength)
+            : scored.strength
+          : 0;
+      const earned = stated ? Math.round(adjustedStrength * weight) : 0;
 
       if (stated) {
         statedDimensionCount += 1;
@@ -593,26 +613,37 @@ export class CrossAnalysisEngine {
         earned,
         weight,
         stated,
-        summary: scored.summary,
+        summary:
+          stated && polarity === 'barrier' && scored.summary
+            ? `${scored.summary} (Barrier -)`
+            : scored.summary,
       };
       dimensionDetails.push(detail);
       dimensionScoresMap[dim] = {
         earned,
         weight,
         stated,
-        summary: scored.summary,
+        summary: detail.summary,
       };
     }
 
     const maxScore = dimensionDetails.reduce((acc, d) => acc + d.weight, 0) || 100;
+    const statedWeightSum = dimensionDetails
+      .filter((d) => d.stated)
+      .reduce((acc, d) => acc + d.weight, 0);
+    const isProportional = formula.unstatedHandling === 'proportional';
+    const effectiveTotalScore =
+      isProportional && statedWeightSum > 0
+        ? Math.min(maxScore, Math.round((totalScore / statedWeightSum) * maxScore))
+        : totalScore;
     const minRequired = formula.dimensions.length >= 3 ? 2 : 1;
 
     let computedTier: string | null = null;
-    if (statedDimensionCount >= minRequired && totalScore > 0) {
+    if (statedDimensionCount >= minRequired && effectiveTotalScore > 0) {
       const tiers = formula.outputTiers.length > 0 ? formula.outputTiers : ['High', 'Medium-High', 'Medium', 'Low'];
       computedTier = tiers[tiers.length - 1];
       for (let i = 0; i < tiers.length; i++) {
-        if (totalScore >= (thresholds[i] ?? 0)) {
+        if (effectiveTotalScore >= (thresholds[i] ?? 0)) {
           computedTier = tiers[i];
           break;
         }
@@ -620,13 +651,19 @@ export class CrossAnalysisEngine {
     }
 
     const mathTerms = dimensionDetails
-      .map((d) => (d.stated ? `${d.dimension}: ${d.earned}/${d.weight}` : `${d.dimension}: 0/${d.weight} (null)`))
+      .map((d) => {
+        const polTag = formula.dimensionPolarities?.[d.dimension] === 'barrier' ? '-' : '';
+        return d.stated
+          ? `${d.dimension}${polTag}: ${d.earned}/${d.weight}`
+          : `${d.dimension}${polTag}: 0/${d.weight} (null)`;
+      })
       .join(' + ');
 
+    const modeSuffix = isProportional && missingDimensions.length > 0 ? ' [Proportional]' : '';
     const breakdownText =
       computedTier === null
-        ? `${mathTerms} = ${totalScore}/${maxScore} → ${NULL_TIER_LABEL} (${statedDimensionCount}/${formula.dimensions.length} formula dimensions stated; missing ${missingDimensions.join(', ')})`
-        : `${mathTerms} = ${totalScore}/${maxScore} → ${computedTier}`;
+        ? `${mathTerms} = ${effectiveTotalScore}/${maxScore}${modeSuffix} → ${NULL_TIER_LABEL} (${statedDimensionCount}/${formula.dimensions.length} formula dimensions stated; missing ${missingDimensions.join(', ')})`
+        : `${mathTerms} = ${effectiveTotalScore}/${maxScore}${modeSuffix} → ${computedTier}`;
 
     // Respect explicit human manual override if stored on the record for this formula
     const existingSaved = record.crossAnalysisEvaluations?.[formula.id];
@@ -653,7 +690,7 @@ export class CrossAnalysisEngine {
       },
       justification: finalJustification,
       evaluatedAt: existingSaved?.evaluatedAt || new Date().toISOString(),
-      score: totalScore,
+      score: effectiveTotalScore,
       maxScore,
       dimensionScores: dimensionScoresMap,
       breakdownText,
@@ -731,7 +768,10 @@ export class CrossAnalysisEngine {
       if (slicers.FR !== 'ALL') {
         if (slicers.FR === NULL_SENTINEL) {
           if (row.signals.FR !== null) return false;
-        } else if (row.signals.FR !== slicers.FR) {
+        } else if (
+          row.signals.FR?.toLowerCase() !== slicers.FR.toLowerCase() &&
+          !recordMatchesNormalizedSignal(row.record, 'D', slicers.FR, 'familyRole')
+        ) {
           return false;
         }
       }
@@ -739,15 +779,22 @@ export class CrossAnalysisEngine {
       if (slicers.IL !== 'ALL') {
         if (slicers.IL === NULL_SENTINEL) {
           if (row.signals.IL !== null) return false;
-        } else if (row.signals.IL !== slicers.IL) {
-          return false;
+        } else {
+          const splitVenues = splitVenueLocations(row.signals.IL);
+          const venueMatched =
+            matchesNormalizedSignal(splitVenues, slicers.IL) ||
+            recordMatchesNormalizedSignal(row.record, 'M', slicers.IL);
+          if (!venueMatched) return false;
         }
       }
 
       if (slicers.AW !== 'ALL') {
         if (slicers.AW === NULL_SENTINEL) {
           if (row.signals.AW !== null) return false;
-        } else if (row.signals.AW !== slicers.AW) {
+        } else if (
+          row.signals.AW?.toLowerCase() !== slicers.AW.toLowerCase() &&
+          !recordMatchesNormalizedSignal(row.record, 'K', slicers.AW, 'awarenessLevel')
+        ) {
           return false;
         }
       }
@@ -755,7 +802,17 @@ export class CrossAnalysisEngine {
       if (slicers.PP !== 'ALL') {
         if (slicers.PP === NULL_SENTINEL) {
           if (row.signals.PP !== null) return false;
-        } else if (row.signals.PP !== slicers.PP) {
+        } else if (
+          row.signals.PP?.toLowerCase() !== slicers.PP.toLowerCase() &&
+          !recordMatchesNormalizedSignal(row.record, 'O', slicers.PP, 'productsPurchased')
+        ) {
+          return false;
+        }
+      }
+
+      if (slicers.signalFilter) {
+        const sf = slicers.signalFilter;
+        if (!recordMatchesNormalizedSignal(row.record, sf.dimension, sf.label, sf.fieldKey)) {
           return false;
         }
       }
@@ -770,6 +827,8 @@ export class CrossAnalysisEngine {
           row.signals.PP,
           row.signals.PP1,
           row.signals.IL,
+          row.signals.A_summary,
+          row.signals.T_summary,
           row.breakdownText,
         ]
           .filter(Boolean)

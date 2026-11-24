@@ -1,0 +1,373 @@
+/* HaruPlate Malaysia — Warm Charcoal-Slate Dark Mode Palette (#121614 / #1A201D / #222926 / #2A332F) */
+
+html.dark {
+  color-scheme: dark;
+
+  /* Core Dark Surfaces & Ink */
+  --md-surface: #121614;
+  --md-on-surface: #F3F6F4;
+  --md-on-surface-variant: #A3B0AA;
+
+  --md-primary: #528BCA;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: rgba(82, 139, 202, 0.22);
+  --md-on-primary-container: #B8D7F7;
+
+  --md-secondary: #4FA896;
+  --md-secondary-mint: #96D6C7;
+  --md-secondary-container: rgba(79, 168, 150, 0.2);
+  --md-on-secondary-container: #96D6C7;
+
+  --md-tertiary: #E5B822;
+  --md-tertiary-sunburst: #F7D147;
+  --md-tertiary-container: rgba(247, 209, 71, 0.18);
+  --md-on-tertiary-container: #FBE48A;
+
+  --md-error: #D97A75;
+  --md-error-strong: #ED5353;
+  --md-error-container: rgba(217, 122, 117, 0.2);
+  --md-on-error-container: #F5B8B4;
+
+  --md-surface-container: #1A201D;
+  --md-surface-container-low: #222926;
+  --md-outline: #7D8C85;
+  --md-outline-variant: #2A332F;
+
+  --pebble-blush-tint: rgba(246, 190, 186, 0.18);
+  --pebble-blush-ink: #F6CBC7;
+  --pebble-periwinkle-tint: rgba(124, 140, 224, 0.2);
+  --pebble-periwinkle-ink: #C5CEFA;
+}
+
+html.dark body {
+  background-color: #121614;
+  color: #F3F6F4;
+}
+
+/* Elevation Shadows Tuned for Dark Surfaces */
+html.dark .shadow-studio {
+  box-shadow: 0 2px 12px -2px rgba(0, 0, 0, 0.32);
+}
+
+/* ── App Canvas, Elevated Cards & Tonal Nested Surfaces ── */
+html.dark .bg-\[\#FDFCF8\] {
+  background-color: #121614;
+}
+html.dark .bg-\[\#FDFCF8\]\/90 {
+  background-color: rgba(18, 22, 20, 0.92);
+}
+html.dark .bg-\[\#FDFCF8\]\/95 {
+  background-color: rgba(26, 32, 29, 0.96);
+}
+html.dark .bg-white,
+html.dark .bg-\[\#FFFFFF\] {
+  background-color: #1A201D;
+}
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/85,
+html.dark .bg-\[\#FFFFFF\]\/85 {
+  background-color: rgba(26, 32, 29, 0.95);
+}
+html.dark .bg-white\/80,
+html.dark .bg-white\/70,
+html.dark .bg-white\/60,
+html.dark .bg-white\/50 {
+  background-color: rgba(26, 32, 29, 0.85);
+}
+
+html.dark .bg-\[\#F2F5F3\],
+html.dark .bg-\[\#F2F5F3\]\/85,
+html.dark .bg-\[\#F2F5F3\]\/80,
+html.dark .bg-\[\#F2F5F3\]\/75,
+html.dark .bg-\[\#F2F5F3\]\/70,
+html.dark .bg-\[\#F2F5F3\]\/65,
+html.dark .bg-\[\#F2F5F3\]\/60,
+html.dark .bg-\[\#F2F5F3\]\/55,
+html.dark .bg-\[\#F2F5F3\]\/50,
+html.dark .bg-\[\#F7F5F0\],
+html.dark .bg-\[\#F7F5F0\]\/80,
+html.dark .bg-\[\#F7F5F0\]\/70,
+html.dark .bg-\[\#F7F5F0\]\/60,
+html.dark .bg-\[\#F7F5F0\]\/55,
+html.dark .bg-\[\#F7F5F0\]\/50,
+html.dark .bg-\[\#F7F5F0\]\/40,
+html.dark .bg-\[\#EAE6DF\],
+html.dark .bg-\[\#EAE6DF\]\/60,
+html.dark .bg-\[\#F8F9FA\],
+html.dark .bg-\[\#F9FAFB\],
+html.dark .bg-\[\#E7ECE9\],
+html.dark .bg-slate-50,
+html.dark .bg-slate-100,
+html.dark .bg-gray-50,
+html.dark .bg-gray-100,
+html.dark .bg-zinc-50,
+html.dark .bg-zinc-100,
+html.dark .bg-stone-50,
+html.dark .bg-stone-100 {
+  background-color: #222926;
+}
+
+/* MD3 tonal buttons & fields in Dark Mode */
+html.dark .md3-btn-tonal {
+  background-color: #222926;
+  color: #F3F6F4;
+  border: 0;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.28);
+}
+html.dark .md3-btn-tonal:hover {
+  background-color: #2A332F;
+}
+html.dark .md3-field {
+  background-color: #222926;
+  color: #F3F6F4;
+  border-color: #2A332F;
+}
+
+/* Horizontal bar tracks on dark cards */
+html.dark .bg-\[\#E2E6E4\] {
+  background-color: #2A332F;
+}
+
+html.dark .hover\:bg-\[\#F7F5F0\]:hover,
+html.dark .hover\:bg-\[\#F2F5F3\]:hover,
+html.dark .hover\:bg-\[\#E7ECE9\]:hover,
+html.dark .hover\:bg-\[\#EAE6DF\]\/60:hover,
+html.dark .hover\:bg-\[\#E2E6E4\]\/60:hover,
+html.dark .hover\:bg-white:hover,
+html.dark .hover\:bg-white\/80:hover,
+html.dark .hover\:bg-\[\#FFFFFF\]:hover {
+  background-color: #2A332F;
+}
+
+/* ── Hairline Borders & Dividers ── */
+html.dark .border-\[\#EAE6DF\],
+html.dark .border-\[\#E2E6E4\],
+html.dark .border-\[\#E2E6E4\]\/80,
+html.dark .border-\[\#E2E6E4\]\/75,
+html.dark .border-\[\#D5DDD8\],
+html.dark .border-\[\#D5DDD8\]\/70,
+html.dark .border-\[\#D4DFD9\],
+html.dark .border-\[\#E0E7E3\],
+html.dark .border-\[\#D6D0C6\],
+html.dark .border-\[\#E5E7EB\],
+html.dark .border-\[\#C7CECA\] {
+  border-color: #2A332F;
+}
+
+html.dark .divide-\[\#EAE6DF\] > :not(:last-child),
+html.dark .divide-\[\#E2E6E4\] > :not(:last-child),
+html.dark .divide-\[\#E2E6E4\]\/80 > :not(:last-child),
+html.dark .divide-\[\#E2E6E4\]\/75 > :not(:last-child),
+html.dark .divide-\[\#E7ECE9\] > :not(:last-child) {
+  border-color: #2A332F;
+}
+
+/* ── Primary & Secondary Typography Ink ── */
+html.dark .text-\[\#1C1B1F\],
+html.dark .text-\[\#1E2421\],
+html.dark .text-\[\#1B2420\],
+html.dark .text-\[\#292524\],
+html.dark .text-\[\#0F172A\],
+html.dark .text-\[\#1E293B\] {
+  color: #F3F6F4;
+}
+
+html.dark .text-\[\#444846\],
+html.dark .text-\[\#4F5E57\],
+html.dark .text-\[\#57534E\],
+html.dark .text-\[\#334155\],
+html.dark .text-\[\#475569\] {
+  color: #C4D0CA;
+}
+
+html.dark .text-\[\#78716C\],
+html.dark .text-\[\#727975\],
+html.dark .text-\[\#64748B\],
+html.dark .text-\[\#7A8881\],
+html.dark .text-\[\#94A3B8\] {
+  color: #A3B0AA;
+}
+
+html.dark .hover\:text-\[\#1C1B1F\]:hover,
+html.dark .hover\:text-\[\#1E293B\]:hover,
+html.dark .hover\:text-\[\#292524\]:hover {
+  color: #FFFFFF;
+}
+
+/* ── 4-Pebble Semantic Tints in Dark Mode ── */
+/* 1. Cornflower Blue (#528BCA) */
+html.dark .bg-\[\#EEF4FB\],
+html.dark .bg-\[\#EEF4FB\]\/70,
+html.dark .bg-\[\#EEF4FB\]\/65,
+html.dark .bg-\[\#EEF4FB\]\/45,
+html.dark .bg-\[\#F2F7FC\],
+html.dark .bg-\[\#F2F7FC\]\/65,
+html.dark .bg-\[\#F2F7FC\]\/45,
+html.dark .bg-\[\#EBF3FB\],
+html.dark .bg-\[\#DCE8F7\],
+html.dark .bg-\[\#DCE8F7\]\/75,
+html.dark .bg-\[\#DCE8F7\]\/70,
+html.dark .bg-\[\#DCE8F7\]\/65,
+html.dark .bg-\[\#DCE8F7\]\/60,
+html.dark .bg-\[\#DCE8F7\]\/40,
+html.dark .bg-\[\#DCE8F7\]\/35,
+html.dark .bg-\[\#DCE8F7\]\/30,
+html.dark .bg-\[\#EAF1FA\],
+html.dark .bg-\[\#E1EEF9\],
+html.dark .bg-\[\#E4EEF9\] {
+  background-color: rgba(82, 139, 202, 0.22);
+}
+html.dark .hover\:bg-\[\#EEF4FB\]:hover,
+html.dark .hover\:bg-\[\#EEF4FB\]\/65:hover,
+html.dark .hover\:bg-\[\#E4EEF9\]:hover,
+html.dark .hover\:bg-\[\#DCE8F7\]:hover,
+html.dark .hover\:bg-\[\#DCE8F7\]\/60:hover {
+  background-color: rgba(82, 139, 202, 0.3);
+}
+html.dark .border-\[\#D4E3F5\],
+html.dark .border-\[\#A7C6EA\] {
+  border-color: rgba(82, 139, 202, 0.4);
+}
+html.dark .text-\[\#234B78\],
+html.dark .text-\[\#132B47\] {
+  color: #B2D5F7;
+}
+
+/* 2. Mint Green (#96D6C7 / #4FA896) */
+html.dark .bg-\[\#F2FBF8\],
+html.dark .bg-\[\#F2FBF8\]\/70,
+html.dark .bg-\[\#F2FBF8\]\/65,
+html.dark .bg-\[\#E6F5F1\],
+html.dark .bg-\[\#DDF3ED\],
+html.dark .bg-\[\#DDF5EE\],
+html.dark .bg-\[\#E9F7F3\],
+html.dark .bg-\[\#ECFDF5\] {
+  background-color: rgba(79, 168, 150, 0.22);
+}
+html.dark .text-\[\#1E4D42\],
+html.dark .text-\[\#1C5B4E\],
+html.dark .text-\[\#133830\],
+html.dark .text-\[\#133830\]\/90 {
+  color: #96D6C7;
+}
+html.dark .bg-\[\#96D6C7\] {
+  background-color: #2B6B5E;
+}
+html.dark .bg-\[\#96D6C7\] .text-\[\#1E4D42\],
+html.dark .bg-\[\#96D6C7\].text-\[\#1E4D42\],
+html.dark .bg-\[\#96D6C7\].text-\[\#133830\] {
+  color: #EAF9F5;
+}
+
+/* 3. Sunburst Yellow (#F7D147 / #E5B822) */
+html.dark .bg-\[\#FEFBEB\],
+html.dark .bg-\[\#FEFBEB\]\/65,
+html.dark .bg-\[\#FEFBEB\]\/60,
+html.dark .bg-\[\#FEF4C7\],
+html.dark .bg-\[\#FDF3C7\],
+html.dark .bg-\[\#FDF3C7\]\/60 {
+  background-color: rgba(247, 209, 71, 0.18);
+}
+html.dark .hover\:bg-\[\#FDF3C7\]:hover {
+  background-color: rgba(247, 209, 71, 0.28);
+}
+html.dark .text-\[\#6B5306\],
+html.dark .text-\[\#735907\],
+html.dark .text-\[\#3B2E00\] {
+  color: #FBE48A;
+}
+
+/* 4. Periwinkle (Demographic D & Timing T pills) */
+html.dark .bg-\[\#F3F5FD\],
+html.dark .bg-\[\#EEF1FC\],
+html.dark .bg-\[\#E4E8FA\] {
+  background-color: rgba(124, 140, 224, 0.22);
+}
+html.dark .text-\[\#33418A\],
+html.dark .text-\[\#5B6AD0\] {
+  color: #C3CCFA;
+}
+
+/* 5. Coral / Rose (Destructive / Error / Delete) */
+html.dark .bg-\[\#FBEAE9\],
+html.dark .bg-\[\#FDF4F3\],
+html.dark .bg-\[\#FDECEC\],
+html.dark .bg-\[\#F5D6D4\],
+html.dark .bg-\[\#FAE5E3\] {
+  background-color: rgba(217, 122, 117, 0.2);
+}
+html.dark .hover\:bg-\[\#FDECEC\]:hover,
+html.dark .hover\:bg-\[\#FDF4F3\]:hover {
+  background-color: rgba(237, 83, 83, 0.25);
+}
+html.dark .text-\[\#7A3A36\],
+html.dark .text-\[\#B93838\] {
+  color: #F5B4B0;
+}
+
+/* ── Transcript Highlight <mark> Readability in Dark Mode ── */
+html.dark .transcript-surface {
+  background-color: #1A201D;
+  color: #F3F6F4;
+}
+html.dark .transcript-surface mark {
+  color: #F3F6F4;
+}
+
+/* ── Form Controls & Input Wells ── */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html.dark textarea,
+html.dark select {
+  background-color: #222926;
+  color: #F3F6F4;
+  border-color: #2A332F;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #7D8C85;
+}
+
+/* ── Frosted Modal Backdrops ── */
+html.dark .bg-\[\#2B3440\]\/20,
+html.dark .bg-\[\#2B3440\]\/25,
+html.dark .bg-\[\#292524\]\/45,
+html.dark .bg-\[\#292524\]\/40 {
+  background-color: rgba(8, 12, 10, 0.65);
+}
+
+/* ── Gradient Bottom Fades ── */
+html.dark .from-\[\#FDFCF8\] {
+  --tw-gradient-from: #1A201D;
+}
+html.dark .via-\[\#FDFCF8\]\/80 {
+  --tw-gradient-via: rgba(26, 32, 29, 0.82);
+}
+
+/* ── SVG Donut Ring & Recharts Legibility in Dark Mode ── */
+html.dark svg text[fill="#1E293B"],
+html.dark svg text[fill="#1C1B1F"],
+html.dark svg text[fill="#292524"] {
+  fill: #F3F6F4;
+}
+html.dark svg text[fill="#64748B"],
+html.dark svg text[fill="#444846"],
+html.dark svg text[fill="#727975"] {
+  fill: #A3B0AA;
+}
+html.dark svg path[stroke="#FFFFFF"],
+html.dark svg path[stroke="#FDFCF8"] {
+  stroke: #1A201D;
+}
+html.dark .recharts-cartesian-grid line {
+  stroke: #2A332F;
+}
+html.dark .recharts-text,
+html.dark .recharts-cartesian-axis-tick-value {
+  fill: #A3B0AA;
+}
+html.dark .recharts-default-tooltip {
+  background-color: #1A201D !important;
+  border-color: #2A332F !important;
+  color: #F3F6F4 !important;
+}

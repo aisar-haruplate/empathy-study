@@ -23,7 +23,9 @@ import { AdkotmDistributionView } from './AdkotmDistributionView';
 import { DecodeAnalyticsView } from './DecodeAnalyticsView';
 import { Step3ReviewWorkspace } from '../review/Step3ReviewWorkspace';
 import { NormalizeTagsModal } from '../review/NormalizeTagsModal';
-import { exportDecodesToCSV, exportDecodesToDoc, openPrintablePDFReport } from '../../lib/exportUtils';
+import { exportStep3ToSheets, exportStep3ToWordDocx, openStep3PdfReport } from '../../lib/studyExports';
+import { SlidingPillTabs } from '../ui/SlidingPillTabs';
+import { useSlidingTabIndicator } from '../ui/useSlidingTabIndicator';
 import { loadCustomCodingRules } from '../../lib/adkotmUtils';
 import { isAnalysisEligibleRecord } from '../../lib/recordEligibility';
 import {
@@ -86,6 +88,12 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
   // Primary Step 3 mode switch: Review Workspace (default) vs Analytics & Summary
   const [workspaceMode, setWorkspaceMode] = useState<'review' | 'analytics'>('review');
   const [analyticsTab, setAnalyticsTab] = useState<'distribution' | 'analytics' | 'table' | 'map'>('distribution');
+  const {
+    containerRef: folderTabsRef,
+    setTabRef: setFolderTabRef,
+    rect: folderIndicator,
+    animated: folderAnimated,
+  } = useSlidingTabIndicator<'distribution' | 'analytics' | 'table' | 'map'>(analyticsTab, 4);
 
   const [decodingId, setDecodingId] = useState<string | null>(null);
   const [isBatchDecoding, setIsBatchDecoding] = useState(false);
@@ -210,7 +218,7 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
         type="button"
         onClick={() => setTableSearch(isActiveFilter ? '' : strVal.trim())}
         title={isActiveFilter ? 'Click to clear filter' : `Filter table by "${strVal.trim()}"`}
-        className={`text-left text-[15px] font-normal break-words leading-relaxed rounded-lg px-1.5 py-0.5 -mx-1.5 transition-colors cursor-pointer ${
+        className={`text-left text-[15px] font-normal break-words leading-relaxed rounded-full px-1.5 py-0.5 -mx-1.5 transition-colors cursor-pointer ${
           isActiveFilter
             ? 'bg-[#DCE8F7] text-[#132B47]'
             : 'text-[#292524] hover:text-[#528BCA] hover:bg-[#DCE8F7]/45'
@@ -342,29 +350,29 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Step 3 Top Header & Mode Switch */}
-      <div className="bg-white border border-[#EAE6DF] rounded-3xl p-5 sm:p-6 shadow-studio">
+    <div className="space-y-6">
+      {/* Step 3 Top Instruction Card (matches Step 1 baseline) */}
+      <div className="border-0 bg-[#F2F5F3] dark:bg-[#222926] rounded-[32px] p-5 sm:p-7 shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-4">
-            <div className="w-11 h-11 rounded-2xl bg-[#FEFBEB] border border-[#F7D147] text-[#6B5306] flex items-center justify-center shrink-0">
-              <PieIcon className="w-5 h-5" />
+            <div className="w-12 h-12 rounded-2xl bg-[#EAF1FA] dark:bg-[#528BCA]/15 text-[#528BCA] border border-[#528BCA]/20 dark:border-[#528BCA]/30 flex items-center justify-center shrink-0">
+              <PieIcon className="w-6 h-6 text-[#528BCA]" />
             </div>
             <div>
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h2 className="text-xl sm:text-2xl font-bold text-[#292524] tracking-[-0.02em]">
+              <div className="flex items-center gap-3 flex-wrap">
+                <h2 className="font-heading text-2xl sm:text-[32px] leading-tight font-medium text-[#1C1B1F] tracking-[-0.01em]">
                   Step 3: Decode Themes
                 </h2>
-                <span className="px-3 py-0.5 rounded-full text-[13px] font-bold tabular-nums bg-[#96D6C7] text-[#1E4D42] whitespace-nowrap">
+                <span className="px-3.5 py-1 rounded-full text-xs font-medium text-[#133830] bg-[#DDF3ED] tabular-nums whitespace-nowrap">
                   {verifiedRecords.length} of {eligibleRecords.length} Human Verified
                 </span>
                 {pendingReviewCount > 0 && (
-                  <span className="px-3 py-0.5 rounded-full text-[13px] font-semibold tabular-nums bg-[#FEFBEB] text-[#6B5306] border border-[#F7D147] whitespace-nowrap">
+                  <span className="px-3.5 py-1 rounded-full text-xs font-medium tabular-nums bg-[#FDF3C7] text-[#735907] whitespace-nowrap">
                     {pendingReviewCount} Needs Review
                   </span>
                 )}
               </div>
-              <p className="text-base text-[#57534E] mt-1.5 max-w-2xl leading-relaxed">
+              <p className="text-base text-[#444846] mt-1.5 max-w-2xl leading-relaxed">
                 AI stages ADKOTM drafts with verbatim quotes for your review. Only Human Verified interviews feed into Analytics &amp; Step 4 Cross-Analysis.
               </p>
             </div>
@@ -376,7 +384,7 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
       {decodeError && (
         <div
           role="alert"
-          className="bg-[#FDF4F3] border border-[#D97A75]/50 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-base text-[#7A3A36]"
+          className="border-0 bg-[#FDF4F3] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-base text-[#7A3A36]"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <AlertTriangle className="w-4 h-4 text-[#D97A75] shrink-0" />
@@ -393,21 +401,21 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
         </div>
       )}
 
-      {/* Step 3 Completion Signal */}
+      {/* Step 3 Completion Status Card */}
       {eligibleRecords.length > 0 && verifiedRecords.length === eligibleRecords.length && !isBatchDecoding && (
-        <div className="bg-[#F2FBF8] border border-[#96D6C7] rounded-3xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-studio">
+        <div className="border-0 bg-[#DDF3ED] rounded-[32px] p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]">
           <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-full bg-[#96D6C7] text-[#1E4D42] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-full bg-[#4FA896] text-white flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-lg font-heading font-bold text-[#1E4D42] flex items-center gap-2 flex-wrap">
+              <div className="text-xl font-heading font-medium text-[#133830] flex items-center gap-2 flex-wrap">
                 <span>Step 3 Complete</span>
-                <span className="text-[13px] font-semibold px-2.5 py-0.5 rounded-full bg-[#96D6C7] text-[#1E4D42] tabular-nums">
+                <span className="text-xs font-medium px-3 py-0.5 rounded-full bg-[#96D6C7]/60 text-[#133830] tabular-nums">
                   All {verifiedRecords.length} Interviews Human Verified
                 </span>
               </div>
-              <p className="text-base text-[#1E4D42]/90 mt-1 leading-relaxed">
+              <p className="text-base text-[#133830]/90 mt-1 leading-relaxed">
                 Every interview has been verified and synced into Analytics &amp; Step 4 Cross-Analysis.
               </p>
             </div>
@@ -417,7 +425,7 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
             <button
               type="button"
               onClick={onProceedToNext}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-[#528BCA] hover:bg-[#3F78B5] text-white shadow-xs cursor-pointer transition-all shrink-0 whitespace-nowrap"
+              className="md3-btn-primary inline-flex items-center gap-2 px-6 py-2.5 cursor-pointer shrink-0 whitespace-nowrap"
             >
               <span>Proceed to Step 4: Cross-Analysis</span>
               <ArrowRight className="w-4 h-4" />
@@ -428,40 +436,32 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
 
       {/* Centered Mode Switcher Below Step 3 Completion / Header */}
       <div className="flex justify-center">
-        <div
-          role="tablist"
-          aria-label="Step 3 workspace mode"
-          className="inline-flex items-center bg-white/85 backdrop-blur-md border border-[#EAE6DF] rounded-full p-1 shadow-2xs gap-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={workspaceMode === 'review'}
-            onClick={() => setWorkspaceMode('review')}
-            className={`font-heading inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[13px] sm:text-sm font-semibold cursor-pointer transition-all duration-200 whitespace-nowrap ${
-              workspaceMode === 'review'
-                ? 'bg-[#292524] text-white shadow-xs'
-                : 'text-[#57534E] hover:text-[#292524] hover:bg-[#F7F5F0]'
-            }`}
-          >
-            <LayoutPanelLeft className="w-4 h-4" />
-            Review Workspace
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={workspaceMode === 'analytics'}
-            onClick={() => setWorkspaceMode('analytics')}
-            className={`font-heading inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[13px] sm:text-sm font-semibold cursor-pointer transition-all duration-200 whitespace-nowrap ${
-              workspaceMode === 'analytics'
-                ? 'bg-[#292524] text-white shadow-xs'
-                : 'text-[#57534E] hover:text-[#292524] hover:bg-[#F7F5F0]'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            Analytics &amp; Summary
-          </button>
-        </div>
+        <SlidingPillTabs
+          ariaLabel="Step 3 workspace mode"
+          size="md"
+          value={workspaceMode}
+          onChange={setWorkspaceMode}
+          items={[
+            {
+              value: 'review',
+              label: (
+                <>
+                  <LayoutPanelLeft className="w-4 h-4" />
+                  <span>Review Workspace</span>
+                </>
+              ),
+            },
+            {
+              value: 'analytics',
+              label: (
+                <>
+                  <BarChart3 className="w-4 h-4" />
+                  <span>Analytics &amp; Summary</span>
+                </>
+              ),
+            },
+          ]}
+        />
       </div>
 
       {/* VIEW 1: SPLIT-SCREEN HUMAN-IN-THE-LOOP REVIEW WORKSPACE */}
@@ -512,32 +512,35 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
               </div>
             )}
 
-            {/* Export Verified Dataset */}
-            <div className="flex items-center bg-white border border-[#EAE6DF] rounded-full p-1 shadow-2xs shrink-0 self-start sm:self-auto ml-auto">
-              <span className="text-[13px] font-semibold text-[#78716C] px-2.5 flex items-center gap-1.5 whitespace-nowrap">
-                <Download className="w-3.5 h-3.5" /> Export Verified:
+            {/* Export Verified Step 3 Dataset (Sheets, Word .docx, PDF — CSV removed) */}
+            <div className="flex items-center bg-white border border-[#E2E6E4] rounded-full p-1 shadow-2xs shrink-0 self-start sm:self-auto ml-auto">
+              <span className="text-[13px] font-semibold text-[#64748B] px-2.5 flex items-center gap-1.5 whitespace-nowrap">
+                <Download className="w-3.5 h-3.5" /> Export Step 3:
               </span>
               <button
                 type="button"
                 disabled={verifiedRecords.length === 0}
-                onClick={() => exportDecodesToCSV(verifiedRecords)}
-                className="px-3 py-1 text-[13px] sm:text-sm font-semibold rounded-full hover:bg-[#F7F5F0] text-[#292524] disabled:opacity-40 cursor-pointer transition-colors"
+                onClick={() => exportStep3ToSheets(verifiedRecords)}
+                className="px-3 py-1 text-[13px] sm:text-sm font-semibold rounded-full hover:bg-[#DDF3ED] text-[#1E4D42] disabled:opacity-40 cursor-pointer transition-colors"
+                title="Download 3-tab Excel/Google Sheets workbook (.xlsx) with live formulas"
               >
-                CSV
+                Sheets
               </button>
               <button
                 type="button"
                 disabled={verifiedRecords.length === 0}
-                onClick={() => exportDecodesToDoc(verifiedRecords)}
-                className="px-3 py-1 text-[13px] sm:text-sm font-semibold rounded-full hover:bg-[#F2F7FC] text-[#528BCA] disabled:opacity-40 cursor-pointer transition-colors"
+                onClick={() => exportStep3ToWordDocx(verifiedRecords)}
+                className="px-3 py-1 text-[13px] sm:text-sm font-semibold rounded-full hover:bg-[#EEF4FB] text-[#528BCA] disabled:opacity-40 cursor-pointer transition-colors"
+                title="Download Step 3 Word (.docx) report with embedded charts & tables"
               >
-                Word (.doc)
+                Word (.docx)
               </button>
               <button
                 type="button"
                 disabled={verifiedRecords.length === 0}
-                onClick={() => openPrintablePDFReport(verifiedRecords)}
+                onClick={() => openStep3PdfReport(verifiedRecords)}
                 className="px-3 py-1 text-[13px] sm:text-sm font-semibold rounded-full hover:bg-[#FDF3C7] text-[#735907] disabled:opacity-40 cursor-pointer transition-colors"
+                title="Open print-ready Step 3 PDF report"
               >
                 PDF
               </button>
@@ -545,13 +548,28 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
           </div>
 
           {/* Unified Synthesis Card Shell with Flush Attached 4-Tab Stacked Header */}
-          <div className="bg-white rounded-3xl border border-[#EAE6DF] shadow-studio overflow-hidden">
-            {/* Attached Stacked Tab Bar (zero gap to card body below) */}
+          <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] overflow-hidden">
+            {/* Attached Connected Rectangular Folder-Tab Bar with Gliding Bottom Underline */}
             <div
+              ref={folderTabsRef}
               role="tablist"
               aria-label="Synthesis and analytics views"
-              className="bg-[#F7F5F0] border-b border-[#EAE6DF] rounded-t-3xl flex items-stretch overflow-x-auto no-scrollbar"
+              className="relative bg-[#F2F5F3] dark:bg-[#222926] border-b border-[#E2E6E4] dark:border-[#2E3834] rounded-t-3xl flex items-stretch overflow-x-auto no-scrollbar"
             >
+              {folderIndicator.ready && folderIndicator.width > 0 && (
+                <span
+                  aria-hidden="true"
+                  style={{
+                    transform: `translate3d(${folderIndicator.left}px, 0, 0)`,
+                    width: `${folderIndicator.width}px`,
+                  }}
+                  className={`pointer-events-none absolute bottom-0 left-0 z-20 h-[2.5px] bg-[#1E2421] dark:bg-[#528BCA] will-change-[transform,width] ${
+                    folderAnimated
+                      ? 'transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                      : 'transition-none'
+                  }`}
+                />
+              )}
               {(
                 [
                   { id: 'distribution', label: 'ADKOTM Breakdown', icon: BarChart3 },
@@ -559,25 +577,30 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
                   { id: 'table', label: 'Summary Table', icon: TableIcon },
                   { id: 'map', label: 'Fieldwork Map', icon: MapPin },
                 ] as const
-              ).map((tab) => {
+              ).map((tab, idx) => {
                 const Icon = tab.icon;
                 const isActive = analyticsTab === tab.id;
                 return (
                   <button
                     key={tab.id}
+                    ref={setFolderTabRef(tab.id)}
                     type="button"
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setAnalyticsTab(tab.id)}
-                    className={`group flex flex-col items-center justify-center gap-1.5 px-5 sm:px-7 py-3.5 min-w-[140px] flex-1 sm:flex-none whitespace-nowrap border-b-[3px] transition-all duration-200 cursor-pointer ${
+                    className={`group relative z-10 flex flex-col items-center justify-center gap-1.5 px-5 sm:px-7 py-3.5 min-w-[140px] flex-1 sm:flex-none whitespace-nowrap border-0 transition-colors duration-200 cursor-pointer ${
+                      idx === 0 ? 'rounded-tl-3xl' : 'rounded-none'
+                    } ${
                       isActive
-                        ? 'bg-white text-[#292524] font-bold border-[#D97A75]'
-                        : 'bg-transparent text-[#57534E] font-medium border-transparent hover:text-[#292524] hover:bg-white/60'
+                        ? 'bg-white dark:bg-[#1A201D] text-[#1E2421] dark:text-[#F3F6F4] font-semibold'
+                        : 'bg-transparent text-[#57534E] dark:text-[#A3B0AA] font-medium hover:text-[#1E2421] dark:hover:text-[#F3F6F4] hover:bg-white/50 dark:hover:bg-[#1A201D]/50'
                     }`}
                   >
                     <Icon
                       className={`w-[18px] h-[18px] shrink-0 transition-colors ${
-                        isActive ? 'text-[#528BCA]' : 'text-[#727975] group-hover:text-[#1C1B1F]'
+                        isActive
+                          ? 'text-[#528BCA]'
+                          : 'text-[#727975] dark:text-[#8E9C96] group-hover:text-[#1E2421] dark:group-hover:text-[#F3F6F4]'
                       }`}
                     />
                     <span className="font-heading text-[13px] sm:text-sm leading-none">{tab.label}</span>
@@ -637,10 +660,10 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
 
                   {analyticsTab === 'table' && (
                     <div>
-                      <div className="p-5 sm:p-6 border-b border-[#EAE6DF] flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div className="p-6 sm:p-7 border-b border-[#E2E6E4] flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-lg sm:text-xl font-bold text-[#292524] tracking-[-0.02em]">
+                            <h3 className="text-lg sm:text-xl font-bold text-[#1C1B1F] tracking-[-0.02em]">
                               Verified Summary Table (Post-Analysis Codes)
                             </h3>
                             <span className="px-3 py-0.5 rounded-full text-[13px] font-bold bg-[#96D6C7] text-[#1E4D42] tabular-nums">
@@ -660,7 +683,7 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
                               value={tableSearch}
                               onChange={(e) => setTableSearch(e.target.value)}
                               placeholder="Filter by name, place, brand..."
-                              className="w-full pl-9 pr-8 py-2 text-[15px] rounded-full border border-[#EAE6DF] bg-[#F7F5F0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#528BCA]/25 focus:border-[#528BCA] text-[#292524]"
+                              className="w-full pl-9 pr-8 py-2 text-[15px] rounded-full border border-[#E2E6E4] bg-[#F2F5F3] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#528BCA]/25 focus:border-[#528BCA] text-[#1C1B1F]"
                             />
                             {tableSearch && (
                               <button
@@ -679,13 +702,13 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
 
                       <div className="overflow-x-auto w-full">
                         <table className="w-full text-base text-left min-w-[740px] tabular-nums">
-                          <thead className="bg-[#F7F5F0] text-[#57534E] uppercase font-semibold text-[13px] border-b border-[#EAE6DF]">
+                          <thead className="bg-[#F2F5F3] text-[#64748B] font-heading font-semibold text-xs border-b border-[#E2E6E4]">
                             <tr>
                               <th className="py-3.5 px-4">
                                 <button
                                   type="button"
                                   onClick={() => toggleTableSort('participant')}
-                                  className="inline-flex items-center gap-1 uppercase hover:text-[#1C1B1F] cursor-pointer"
+                                  className="inline-flex items-center gap-1 hover:text-[#1E293B] cursor-pointer"
                                 >
                                   <span>Participant</span>
                                   <span className="text-[11px] text-[#528BCA]">
@@ -701,7 +724,7 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => toggleTableSort('FR')}
-                                  className="inline-flex items-center gap-1 uppercase hover:text-[#1C1B1F] cursor-pointer"
+                                  className="inline-flex items-center gap-1 hover:text-[#1E293B] cursor-pointer"
                                 >
                                   <span>FR</span>
                                   <span className="text-[11px] text-[#528BCA]">
@@ -718,7 +741,7 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => toggleTableSort('AW')}
-                                  className="inline-flex items-center gap-1 uppercase hover:text-[#1C1B1F] cursor-pointer"
+                                  className="inline-flex items-center gap-1 hover:text-[#1E293B] cursor-pointer"
                                 >
                                   <span>AW</span>
                                   <span className="text-[11px] text-[#528BCA]">
@@ -734,7 +757,7 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => toggleTableSort('PP')}
-                                  className="inline-flex items-center gap-1 uppercase hover:text-[#1C1B1F] cursor-pointer"
+                                  className="inline-flex items-center gap-1 hover:text-[#1E293B] cursor-pointer"
                                 >
                                   <span>PP</span>
                                   <span className="text-[11px] text-[#528BCA]">

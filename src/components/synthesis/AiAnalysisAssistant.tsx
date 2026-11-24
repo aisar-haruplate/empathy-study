@@ -1,11 +1,9 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
-  Sparkles,
   Send,
   Loader2,
   X,
   Plus,
-  Bot,
   Check,
   RotateCcw,
   History,
@@ -20,6 +18,8 @@ import {
   CheckCircle2,
   MessageSquare,
 } from 'lucide-react';
+import { AssistantIcon } from '../AssistantIcon';
+import { SlidingPillTabs } from '../ui/SlidingPillTabs';
 import {
   InterviewRecord,
   CrossAnalysisFormula,
@@ -40,6 +40,11 @@ import {
   saveCustomCodingRules,
 } from '../../lib/adkotmUtils';
 import { isAnalysisEligibleRecord } from '../../lib/recordEligibility';
+import {
+  buildRagChunks,
+  buildStudyDatasetSnapshot,
+  retrieveRelevantEvidence,
+} from '../../services/studyRag';
 
 interface AiAnalysisAssistantProps {
   records: InterviewRecord[];
@@ -57,12 +62,11 @@ interface AiAnalysisAssistantProps {
 }
 
 const QUICK_PROMPTS = [
-  'Show pie chart of gut health awareness for mums vs elderly',
-  'Create a bar chart of supplements vs food products bought',
-  'What do participants do to solve digestive and constipation problems?',
-  'Show histogram of participant age distribution',
-  'Add a new formula for Health Consciousness (AW + PP + Routine)',
-  'Compare spending power across Kepong vs Ampang',
+  'Create a horizontal bar chart of gut health awareness by role',
+  'Compare supplement & probiotic habits across interviews',
+  'Build a new Step 4 product-fit formula',
+  'What percentage of verified participants buy probiotics or yogurt?',
+  'Synthesize top product development opportunities for HaruPlate',
 ];
 
 const PRESET_CODING_RULES = [
@@ -196,6 +200,9 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
   };
 
   // ---------------- CHAT HANDLERS ----------------
+  const [expandedSourceKey, setExpandedSourceKey] = useState<string | null>(null);
+  const ragChunks = useMemo(() => buildRagChunks(records), [records]);
+
   const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend || inputMessage).trim();
     if (!text || isChatLoading) return;
@@ -207,19 +214,77 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
       text,
     };
 
+    const nextHistory = [...messages, userMsg].slice(-8).map((m) => ({
+      sender: m.sender,
+      text: m.text,
+    }));
+
     setMessages((prev) => [...prev, userMsg]);
     setInputMessage('');
     setIsChatLoading(true);
 
     try {
+      // 1. Compute exact deterministic dataset snapshot (Human Verified separated from Drafts)
+      let storedFormulas: CrossAnalysisFormula[] = [];
+      try {
+        const rawFormulas = window.localStorage.getItem('empathy_cross_analysis_formulas');
+        if (rawFormulas) storedFormulas = JSON.parse(rawFormulas);
+      } catch {
+        // ignore storage errors
+      }
+      const datasetSnapshot = buildStudyDatasetSnapshot(records, storedFormulas);
+
+      // 2. Hybrid Client-Side RAG retrieval (text-embedding-004 cosine + BM25 fallback)
+      const { items: retrieved, mode: ragMode } = await retrieveRelevantEvidence(
+        text,
+        ragChunks,
+        safePostJson,
+        10
+      );
+
+      const ragPassages = retrieved.map((r) => ({
+        fileName: r.chunk.fileName,
+        interviewId: r.chunk.interviewId,
+        category: r.chunk.category || null,
+        subCategory: r.chunk.subCategory || null,
+        normalizedCode: r.chunk.normalizedCode || null,
+        text: r.chunk.text,
+        quote: r.chunk.quote || null,
+        isVerified: r.chunk.isVerified,
+      }));
+
+      // Deduplicate traceable source chips per interview
+      const seenSources = new Set<string>();
+      const sourceRefs = retrieved
+        .filter((r) => {
+          const key = `${r.chunk.interviewId}`;
+          if (seenSources.has(key)) return false;
+          seenSources.add(key);
+          return true;
+        })
+        .slice(0, 6)
+        .map((r) => ({
+          interviewId: r.chunk.interviewId,
+          fileName: r.chunk.fileName,
+          category: r.chunk.category,
+          subCategory: r.chunk.subCategory,
+          quote: r.chunk.quote || r.chunk.text,
+          isVerified: r.chunk.isVerified,
+        }));
+
       const res = await safePostJson<{
         success: boolean;
         reply: string;
+        modelUsed?: string;
         chartSpec?: any;
+        tableSpec?: any;
         suggestedFormula?: CrossAnalysisFormula;
       }>('/api/ai-assistant/chat', {
         message: text,
         records,
+        history: nextHistory,
+        datasetSnapshot,
+        ragPassages,
       });
 
       if (res && res.reply) {
@@ -228,7 +293,11 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
           sender: 'assistant',
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           text: res.reply,
+          modelUsed: res.modelUsed || 'gemini-3-flash-preview',
+          ragMode,
+          sources: sourceRefs,
           chartSpec: res.chartSpec,
+          tableSpec: res.tableSpec,
           suggestedFormula: res.suggestedFormula,
         };
         setMessages((prev) => [...prev, assistantMsg]);
@@ -582,14 +651,14 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
         <div className="px-5 py-4 bg-[#F2F5F3] text-[#1C1B1F] flex items-center justify-between shrink-0 border-b border-[#E2E6E4]">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-[#DCE8F7] border border-[#528BCA]/35 flex items-center justify-center shrink-0 shadow-2xs">
-              <Sparkles className="w-5 h-5 text-[#528BCA]" />
+              <AssistantIcon className="w-5 h-5 text-[#528BCA]" />
             </div>
             <div className="min-w-0">
               <h3 className="font-heading font-bold text-base sm:text-lg leading-tight tracking-[-0.02em] text-[#1C1B1F] truncate">
                 Empathy Study AI Copilot
               </h3>
               <p className="text-xs text-[#4F5E57] truncate mt-0.5">
-                Gemini 3.1 Flash Lite · Evidence-Linked QA &amp; Analytics
+                Gemini 3 Flash · Product &amp; Empathy RAG Analyst
               </p>
             </div>
           </div>
@@ -599,7 +668,7 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
               <button
                 type="button"
                 onClick={onOpenVersionHistory}
-                className="px-3 py-1.5 font-heading text-xs font-semibold rounded-full bg-[#DDF3ED] hover:bg-[#96D6C7]/55 text-[#133830] transition-all flex items-center gap-1.5 border border-[#96D6C7] cursor-pointer whitespace-nowrap shrink-0"
+                className="border-0 px-3 py-1.5 font-heading text-xs font-semibold rounded-full bg-[#DDF3ED] hover:bg-[#96D6C7]/55 text-[#133830] transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                 title="View and revert AI changes"
               >
                 <History className="w-3.5 h-3.5 text-[#133830]" />
@@ -625,82 +694,71 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
         </div>
 
         {/* 5-Tab Workbench Navigation */}
-        <div className="px-4 py-2.5 bg-[#FDFCF8] border-b border-[#E2E6E4] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-          <button
-            type="button"
-            onClick={() => setActiveTab('chat')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-heading text-xs font-semibold cursor-pointer transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'chat'
-                ? 'bg-[#528BCA] text-white shadow-2xs'
-                : 'text-[#4F5E57] hover:text-[#1C1B1F] hover:bg-[#F2F5F3]'
-            }`}
-          >
-            <MessageSquare className="w-3.5 h-3.5" />
-            <span>Chat</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('suggestions')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-heading text-xs font-semibold cursor-pointer transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'suggestions'
-                ? 'bg-[#528BCA] text-white shadow-2xs'
-                : 'text-[#4F5E57] hover:text-[#1C1B1F] hover:bg-[#F2F5F3]'
-            }`}
-          >
-            <Lightbulb className="w-3.5 h-3.5" />
-            <span>Suggestions</span>
-            {totalPendingSuggestions > 0 && (
-              <span
-                className={`px-1.5 py-0.2 rounded-full text-[11px] font-bold tabular-nums ${
-                  activeTab === 'suggestions'
-                    ? 'bg-white/25 text-white'
-                    : 'bg-[#DDF3ED] text-[#133830] border border-[#96D6C7]'
-                }`}
-              >
-                {totalPendingSuggestions}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('normalize')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-heading text-xs font-semibold cursor-pointer transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'normalize'
-                ? 'bg-[#528BCA] text-white shadow-2xs'
-                : 'text-[#4F5E57] hover:text-[#1C1B1F] hover:bg-[#F2F5F3]'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Normalize</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('gaps')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-heading text-xs font-semibold cursor-pointer transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'gaps'
-                ? 'bg-[#528BCA] text-white shadow-2xs'
-                : 'text-[#4F5E57] hover:text-[#1C1B1F] hover:bg-[#F2F5F3]'
-            }`}
-          >
-            <Search className="w-3.5 h-3.5" />
-            <span>Gap Scan</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('rules')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-heading text-xs font-semibold cursor-pointer transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'rules'
-                ? 'bg-[#528BCA] text-white shadow-2xs'
-                : 'text-[#4F5E57] hover:text-[#1C1B1F] hover:bg-[#F2F5F3]'
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Rules &amp; Diff</span>
-          </button>
+        <div className="px-4 py-2.5 bg-[#FDFCF8] dark:bg-[#1A201D] border-b border-[#E2E6E4] dark:border-[#2A332F] shrink-0 overflow-x-auto no-scrollbar">
+          <SlidingPillTabs
+            ariaLabel="AI Copilot workbench tabs"
+            size="sm"
+            value={activeTab}
+            onChange={setActiveTab}
+            items={[
+              {
+                value: 'chat' as CopilotTab,
+                label: (
+                  <>
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Chat</span>
+                  </>
+                ),
+              },
+              {
+                value: 'suggestions' as CopilotTab,
+                label: (
+                  <>
+                    <Lightbulb className="w-3.5 h-3.5" />
+                    <span>Suggestions</span>
+                    {totalPendingSuggestions > 0 && (
+                      <span
+                        className={`px-1.5 py-0.2 rounded-full text-[11px] font-bold tabular-nums transition-colors ${
+                          activeTab === 'suggestions'
+                            ? 'bg-white/25 text-white'
+                            : 'bg-[#DDF3ED] dark:bg-[#4FA896]/25 text-[#133830] dark:text-[#96D6C7]'
+                        }`}
+                      >
+                        {totalPendingSuggestions}
+                      </span>
+                    )}
+                  </>
+                ),
+              },
+              {
+                value: 'normalize' as CopilotTab,
+                label: (
+                  <>
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>Normalize</span>
+                  </>
+                ),
+              },
+              {
+                value: 'gaps' as CopilotTab,
+                label: (
+                  <>
+                    <Search className="w-3.5 h-3.5" />
+                    <span>Gap Scan</span>
+                  </>
+                ),
+              },
+              {
+                value: 'rules' as CopilotTab,
+                label: (
+                  <>
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>Rules &amp; Diff</span>
+                  </>
+                ),
+              },
+            ]}
+          />
         </div>
 
         {/* ================= TAB 1: CHAT ================= */}
@@ -721,7 +779,7 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
                       </>
                     ) : (
                       <>
-                        <Bot className="w-3.5 h-3.5 text-[#4FA896]" />
+                        <AssistantIcon className="w-3.5 h-3.5 text-[#4FA896]" />
                         <span className="font-semibold text-[#1C1B1F]">Empathy Copilot</span>
                         <span>·</span>
                         <span className="tabular-nums">{msg.timestamp}</span>
@@ -746,23 +804,118 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
                       {msg.text}
                     </div>
 
-                    {msg.chartSpec && msg.chartSpec.data && msg.chartSpec.data.length > 0 && (
-                      <div className="mt-3 pt-3 border-t border-[#E2E6E4] bg-[#F2F5F3]/70 rounded-2xl p-3 text-[#1C1B1F]">
-                        <AnalysisChart
-                          title={msg.chartSpec.title}
-                          description={msg.chartSpec.description}
-                          type={msg.chartSpec.type === 'pie' ? 'pie' : 'bar'}
-                          data={msg.chartSpec.data}
-                        />
+                    {/* Inline Horizontal / Stacked Bar Chart (Zero Pie or 3D Charts) */}
+                    {msg.chartSpec && msg.chartSpec.data && msg.chartSpec.data.length > 0 && (() => {
+                      const maxVal = Math.max(
+                        1,
+                        ...msg.chartSpec.data.map((d) => (d.value || 0) + (d.secondaryValue || 0))
+                      );
+                      const pebbleColors = ['#528BCA', '#4FA896', '#E5B822', '#7C8CE0', '#D97A75'];
+                      return (
+                        <div className="mt-3 pt-3 border-t border-[#E2E6E4] bg-[#F2F5F3]/75 rounded-2xl p-3.5 text-[#1C1B1F] space-y-2.5">
+                          <div>
+                            <h4 className="font-heading text-sm font-bold text-[#1C1B1F]">
+                              {msg.chartSpec.title}
+                            </h4>
+                            {msg.chartSpec.description && (
+                              <p className="text-xs text-[#57534E] mt-0.5 leading-relaxed">
+                                {msg.chartSpec.description}
+                              </p>
+                            )}
+                          </div>
+                          <div className="space-y-2">
+                            {msg.chartSpec.data.map((item, idx) => {
+                              const primaryPct = Math.max(4, Math.round(((item.value || 0) / maxVal) * 100));
+                              const secondaryPct = item.secondaryValue
+                                ? Math.max(3, Math.round((item.secondaryValue / maxVal) * 100))
+                                : 0;
+                              const barColor = item.color || pebbleColors[idx % pebbleColors.length];
+                              return (
+                                <div key={`${item.label}-${idx}`} className="space-y-1">
+                                  <div className="flex items-center justify-between gap-2 text-xs">
+                                    <span className="font-medium text-[#292524] truncate">
+                                      {item.label}
+                                    </span>
+                                    <span className="font-semibold text-[#1C1B1F] tabular-nums shrink-0">
+                                      {item.value}
+                                      {item.secondaryValue ? ` + ${item.secondaryValue}` : ''}
+                                      {typeof item.percentage === 'number' ? ` (${item.percentage}%)` : ''}
+                                    </span>
+                                  </div>
+                                  <div className="h-2.5 w-full rounded-full bg-[#E7ECE9] overflow-hidden flex">
+                                    <div
+                                      className="h-full rounded-l-full transition-all duration-300"
+                                      style={{ width: `${primaryPct}%`, backgroundColor: barColor }}
+                                    />
+                                    {secondaryPct > 0 && (
+                                      <div
+                                        className="h-full transition-all duration-300"
+                                        style={{
+                                          width: `${secondaryPct}%`,
+                                          backgroundColor: pebbleColors[(idx + 1) % pebbleColors.length],
+                                        }}
+                                      />
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Inline Traceable Breakdown Table */}
+                    {msg.tableSpec && msg.tableSpec.columns?.length > 0 && msg.tableSpec.rows?.length > 0 && (
+                      <div className="mt-3 pt-3 border-t border-[#E2E6E4] space-y-2">
+                        <div>
+                          <h4 className="font-heading text-sm font-bold text-[#1C1B1F]">
+                            {msg.tableSpec.title}
+                          </h4>
+                          {msg.tableSpec.description && (
+                            <p className="text-xs text-[#57534E] mt-0.5">{msg.tableSpec.description}</p>
+                          )}
+                        </div>
+                        <div className="overflow-x-auto rounded-xl border border-[#E2E6E4]">
+                          <table className="w-full text-left border-collapse text-xs">
+                            <thead>
+                              <tr className="bg-[#F2F5F3] border-b border-[#E2E6E4]">
+                                {msg.tableSpec.columns.map((col, cIdx) => (
+                                  <th
+                                    key={cIdx}
+                                    className="px-2.5 py-2 font-heading font-semibold text-[#292524] whitespace-nowrap"
+                                  >
+                                    {col}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#E2E6E4] bg-[#FFFFFF]">
+                              {msg.tableSpec.rows.map((row, rIdx) => (
+                                <tr key={rIdx}>
+                                  {row.map((cell, cIdx) => (
+                                    <td
+                                      key={cIdx}
+                                      className="px-2.5 py-2 text-[#444846] align-top leading-snug"
+                                    >
+                                      {cell}
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
                     )}
 
+                    {/* Interactive Step 4 Formula Preview Card */}
                     {msg.suggestedFormula && (
-                      <div className="mt-3 bg-[#FDF3C7]/60 rounded-2xl p-3.5 border border-[#F7D147] text-[#1C1B1F] space-y-2">
-                        <div className="flex items-center justify-between gap-2">
+                      <div className="mt-3 border-0 bg-[#FDF3C7]/60 shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] rounded-2xl p-3.5 text-[#1C1B1F] space-y-2">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
                           <span className="font-heading font-bold text-[#1C1B1F] text-sm flex items-center gap-1.5">
-                            <Sparkles className="w-4 h-4 text-[#E5B822]" />
-                            Suggested Formula: {msg.suggestedFormula.name}
+                            <AssistantIcon className="w-4 h-4 text-[#E5B822]" />
+                            Step 4 Formula: {msg.suggestedFormula.name}
                           </span>
                           <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-[#FFFFFF] text-[#735907] border border-[#F7D147]">
                             {msg.suggestedFormula.code}
@@ -771,6 +924,19 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
                         <p className="text-sm leading-relaxed text-[#4F5E57]">
                           {msg.suggestedFormula.description}
                         </p>
+                        {msg.suggestedFormula.weights && Object.keys(msg.suggestedFormula.weights).length > 0 && (
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-xs text-[#4F5E57] font-semibold">Weights:</span>
+                            {Object.entries(msg.suggestedFormula.weights).map(([dim, wt]) => (
+                              <span
+                                key={dim}
+                                className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#F2F7FC] text-[#234B78] border border-[#528BCA]/35 tabular-nums"
+                              >
+                                {dim}: {wt}%
+                              </span>
+                            ))}
+                          </div>
+                        )}
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-xs text-[#4F5E57] font-semibold">Tiers:</span>
                           {msg.suggestedFormula.outputTiers.map((t, idx) => (
@@ -787,7 +953,7 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
                           <div className="flex items-center gap-2 mt-2">
                             <div className="flex-1 py-1.5 px-3 rounded-full font-bold text-xs bg-[#DDF3ED] text-[#133830] border border-[#96D6C7] flex items-center justify-center gap-1.5">
                               <Check className="w-3.5 h-3.5" />
-                              <span>Added to Step 4</span>
+                              <span>Applied &amp; Saved to Step 4</span>
                             </div>
                             {onRevertFormula && (
                               <button
@@ -799,7 +965,7 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
                                     [msg.suggestedFormula!.id]: false,
                                   }));
                                 }}
-                                className="py-1.5 px-3.5 rounded-full font-bold text-xs bg-[#FDF4F3] hover:bg-[#FBD9D9] text-[#B93838] border border-[#D97A75]/55 flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap shrink-0"
+                                className="border-0 py-1.5 px-3.5 rounded-full font-bold text-xs bg-[#FDF4F3] hover:bg-[#FBD9D9] text-[#B93838] flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                                 title="Revert and remove this formula"
                               >
                                 <RotateCcw className="w-3.5 h-3.5" />
@@ -814,9 +980,68 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
                             className="w-full mt-2 py-2 px-4 rounded-full font-heading font-semibold text-xs flex items-center justify-center gap-1.5 transition-all bg-[#528BCA] hover:bg-[#3F78B5] text-white cursor-pointer shadow-2xs"
                           >
                             <Plus className="w-3.5 h-3.5" />
-                            <span>Add this Formula to Step 4</span>
+                            <span>Apply &amp; Save to Step 4</span>
                           </button>
                         )}
+                      </div>
+                    )}
+
+                    {/* Clickable / Traceable RAG Source Reference Chips */}
+                    {msg.sender === 'assistant' && msg.sources && msg.sources.length > 0 && (
+                      <div className="mt-3 pt-2.5 border-t border-[#E2E6E4] space-y-2">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-[#57534E]">
+                          <span className="font-semibold uppercase tracking-wide">
+                            Grounded Sources ({msg.sources.length})
+                          </span>
+                          <span className="text-[11px] text-[#78716C]">
+                            {msg.modelUsed || 'gemini-3-flash-preview'} · {msg.ragMode === 'hybrid' ? 'Hybrid RAG' : 'BM25 RAG'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {msg.sources.map((src, sIdx) => {
+                            const srcKey = `${msg.id}-${src.interviewId}-${sIdx}`;
+                            const isExpanded = expandedSourceKey === srcKey;
+                            return (
+                              <button
+                                key={srcKey}
+                                type="button"
+                                onClick={() => setExpandedSourceKey(isExpanded ? null : srcKey)}
+                                className={`border-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
+                                  isExpanded
+                                    ? 'border-0 bg-[#EEF4FB] text-[#234B78] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                                    : 'border-0 bg-[#F2F5F3] text-[#444846] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                                }`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                    src.isVerified ? 'bg-[#4FA896]' : 'bg-[#E5B822]'
+                                  }`}
+                                  title={src.isVerified ? 'Human Verified' : 'Copilot Draft'}
+                                />
+                                <span className="truncate max-w-[190px]">{src.fileName}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {msg.sources.map((src, sIdx) => {
+                          const srcKey = `${msg.id}-${src.interviewId}-${sIdx}`;
+                          if (expandedSourceKey !== srcKey || !src.quote) return null;
+                          return (
+                            <div
+                              key={`${srcKey}-quote`}
+                              className="p-2.5 rounded-xl bg-[#F2F5F3] border border-[#E2E6E4] text-xs text-[#444846] leading-relaxed"
+                            >
+                              <div className="font-semibold text-[#1C1B1F] mb-0.5 flex items-center gap-1.5">
+                                <Quote className="w-3 h-3 text-[#528BCA]" />
+                                <span>{src.fileName}</span>
+                                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#DDF3ED] text-[#133830]">
+                                  {src.isVerified ? 'Human Verified' : 'Draft'}
+                                </span>
+                              </div>
+                              <p className="italic">"{src.quote}"</p>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -826,9 +1051,9 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
               {isChatLoading && (
                 <div className="flex items-start gap-2">
                   <div className="w-7 h-7 rounded-full bg-[#DDF3ED] border border-[#96D6C7] text-[#133830] flex items-center justify-center text-xs font-bold shrink-0">
-                    <Bot className="w-3.5 h-3.5" />
+                    <AssistantIcon className="w-3.5 h-3.5" />
                   </div>
-                  <div className="bg-[#FFFFFF] border border-[#E2E6E4] rounded-2xl rounded-bl-xs p-3.5 text-sm leading-relaxed text-[#4F5E57] flex items-center gap-2 shadow-2xs">
+                  <div className="border-0 bg-white dark:bg-[#1A201D] rounded-2xl rounded-bl-xs p-3.5 text-sm leading-relaxed text-[#4F5E57] flex items-center gap-2 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]">
                     <Loader2 className="w-4 h-4 animate-spin text-[#528BCA]" />
                     <span>Analyzing transcripts and compiling qualitative metrics...</span>
                   </div>
@@ -849,9 +1074,9 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
                     type="button"
                     onClick={() => handleSendMessage(prompt)}
                     disabled={isChatLoading}
-                    className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#FFFFFF] text-[#1C1B1F] border border-[#D5DDD8] hover:border-[#528BCA] hover:text-[#234B78] hover:bg-[#DCE8F7]/45 whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 cursor-pointer shadow-2xs"
+                    className="border-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#FFFFFF] text-[#1C1B1F] hover:text-[#234B78] hover:bg-[#DCE8F7]/45 whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 cursor-pointer shadow-2xs"
                   >
-                    <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: iconColor }} />
+                    <AssistantIcon className="w-3.5 h-3.5 shrink-0" style={{ color: iconColor }} />
                     <span>{prompt}</span>
                   </button>
                 );
@@ -891,7 +1116,7 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
         {/* ================= TAB 2: EVIDENCE-LINKED SUGGESTIONS ================= */}
         {activeTab === 'suggestions' && (
           <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#FDFCF8]">
-            <div className="bg-[#FFFFFF] rounded-2xl border border-[#EAE6DF] p-4 space-y-3 shadow-2xs">
+            <div className="border-0 bg-white dark:bg-[#1A201D] rounded-2xl p-4 space-y-3 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]">
               <div>
                 <h4 className="font-heading text-base font-bold text-[#292524]">
                   Evidence-Linked Copilot Suggestions (Null &amp; Implicit Clues)
@@ -956,14 +1181,14 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
             </div>
 
             {suggestionError && (
-              <div className="p-3.5 rounded-2xl bg-[#FDF4F3] border border-[#D97A75]/45 text-base leading-[1.65] text-[#7A3A36] flex items-center gap-2">
+              <div className="p-3.5 rounded-2xl border-0 bg-[#FDF4F3] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] text-base leading-[1.65] text-[#7A3A36] flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 text-[#D97A75]" />
                 <span>{suggestionError}</span>
               </div>
             )}
 
             {activeSuggestions.length === 0 ? (
-              <div className="bg-[#FFFFFF] rounded-2xl border border-[#EAE6DF] p-8 text-center space-y-2">
+              <div className="border-0 bg-white dark:bg-[#1A201D] rounded-2xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] p-8 text-center space-y-2">
                 <div className="w-11 h-11 rounded-2xl bg-[#FEFBEB] border border-[#F7D147]/60 text-[#6B5306] flex items-center justify-center mx-auto">
                   <Lightbulb className="w-5 h-5" />
                 </div>
@@ -1031,7 +1256,7 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
                       <button
                         type="button"
                         onClick={() => handleDismissSuggestion(sug.id)}
-                        className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-[#57534E] hover:bg-[#F7F5F0] border border-[#EAE6DF] cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                        className="border-0 px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-[#57534E] hover:bg-[#F7F5F0] cursor-pointer whitespace-nowrap shrink-0 transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                       >
                         Dismiss
                       </button>
@@ -1054,7 +1279,7 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
         {/* ================= TAB 3: CROSS-INTERVIEW NORMALIZATION ================= */}
         {activeTab === 'normalize' && (
           <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#FDFCF8]">
-            <div className="bg-[#FFFFFF] rounded-2xl border border-[#EAE6DF] p-4 space-y-3 shadow-2xs">
+            <div className="border-0 bg-white dark:bg-[#1A201D] rounded-2xl p-4 space-y-3 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h4 className="font-heading text-base font-bold text-[#292524]">
@@ -1090,14 +1315,14 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
             </div>
 
             {normalizeStatusMsg && (
-              <div className="p-3.5 rounded-2xl bg-[#F2FBF8] border border-[#96D6C7] text-base leading-[1.65] text-[#1E4D42] flex items-center gap-2">
+              <div className="p-3.5 rounded-2xl border-0 bg-[#F2FBF8] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] text-base leading-[1.65] text-[#1E4D42] flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#2B7A67] shrink-0" />
                 <span>{normalizeStatusMsg}</span>
               </div>
             )}
 
             {normalizeProposals.length > 0 && (
-              <div className="bg-[#FFFFFF] rounded-2xl border border-[#EAE6DF] overflow-hidden shadow-2xs">
+              <div className="border-0 bg-white dark:bg-[#1A201D] rounded-2xl overflow-hidden shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]">
                 <div className="px-4 py-2.5 bg-[#F7F5F0] border-b border-[#EAE6DF] flex items-center justify-between gap-2">
                   <span className="font-heading text-base font-bold text-[#292524] tabular-nums">
                     Proposed Merges ({normalizeProposals.length})
@@ -1192,7 +1417,7 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
         {/* ================= TAB 4: MISS-DETECTION GAP SCANNER ================= */}
         {activeTab === 'gaps' && (
           <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#FDFCF8]">
-            <div className="bg-[#FFFFFF] rounded-2xl border border-[#EAE6DF] p-4 space-y-3 shadow-2xs">
+            <div className="border-0 bg-white dark:bg-[#1A201D] rounded-2xl p-4 space-y-3 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]">
               <div>
                 <h4 className="font-heading text-base font-bold text-[#292524]">
                   Miss-Detection Gap Scanner (Uncoded Signals)
@@ -1243,13 +1468,13 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
             </div>
 
             {gapStatusMsg && (
-              <div className="p-3.5 rounded-2xl bg-[#F7F5F0] border border-[#EAE6DF] text-base leading-[1.65] text-[#57534E]">
+              <div className="p-3.5 rounded-2xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] text-base leading-[1.65] text-[#57534E]">
                 {gapStatusMsg}
               </div>
             )}
 
             {activeGapSignals.length === 0 ? (
-              <div className="bg-[#FFFFFF] rounded-2xl border border-[#EAE6DF] p-8 text-center space-y-2">
+              <div className="border-0 bg-white dark:bg-[#1A201D] rounded-2xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] p-8 text-center space-y-2">
                 <div className="w-11 h-11 rounded-2xl bg-[#F2F7FC] border border-[#528BCA]/30 text-[#234B78] flex items-center justify-center mx-auto">
                   <Search className="w-5 h-5" />
                 </div>
@@ -1304,7 +1529,7 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
                       <button
                         type="button"
                         onClick={() => handleDismissGapSignal(sig.id)}
-                        className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-[#57534E] hover:bg-[#F7F5F0] border border-[#EAE6DF] cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                        className="border-0 px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-[#57534E] hover:bg-[#F7F5F0] cursor-pointer whitespace-nowrap shrink-0 transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                       >
                         Dismiss
                       </button>
@@ -1327,7 +1552,7 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
         {/* ================= TAB 5: CUSTOM CODING RULES & BATCH DIFF ================= */}
         {activeTab === 'rules' && (
           <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#FDFCF8]">
-            <div className="bg-[#FFFFFF] rounded-2xl border border-[#EAE6DF] p-4 space-y-3 shadow-2xs">
+            <div className="border-0 bg-white dark:bg-[#1A201D] rounded-2xl p-4 space-y-3 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]">
               <div>
                 <h4 className="font-heading text-base font-bold text-[#292524]">
                   Study-Specific Coding Rules &amp; Batch Diff Re-Decode
@@ -1369,7 +1594,7 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
                       key={preset}
                       type="button"
                       onClick={() => handleAddRule(preset)}
-                      className="text-left px-3 py-1 rounded-full text-[13px] bg-[#F7F5F0] hover:bg-[#F2F7FC] text-[#57534E] hover:text-[#234B78] border border-[#EAE6DF] hover:border-[#528BCA]/40 cursor-pointer transition-colors"
+                      className="border-0 text-left px-3 py-1 rounded-full text-[13px] bg-[#F7F5F0] hover:bg-[#F2F7FC] text-[#57534E] hover:text-[#234B78] cursor-pointer transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                     >
                       + {preset}
                     </button>
@@ -1472,14 +1697,14 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
             </div>
 
             {rulesStatusMsg && (
-              <div className="p-3.5 rounded-2xl bg-[#F2FBF8] border border-[#96D6C7] text-base leading-[1.65] text-[#1E4D42] flex items-center gap-2">
+              <div className="p-3.5 rounded-2xl border-0 bg-[#F2FBF8] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] text-base leading-[1.65] text-[#1E4D42] flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#2B7A67] shrink-0" />
                 <span>{rulesStatusMsg}</span>
               </div>
             )}
 
             {ruleDiffs.length > 0 && (
-              <div className="bg-[#FFFFFF] rounded-2xl border border-[#EAE6DF] overflow-hidden shadow-2xs">
+              <div className="border-0 bg-white dark:bg-[#1A201D] rounded-2xl overflow-hidden shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]">
                 <div className="px-4 py-2.5 bg-[#F7F5F0] border-b border-[#EAE6DF] flex items-center justify-between gap-2">
                   <span className="font-heading text-base font-bold text-[#292524] tabular-nums">
                     Field Diff Preview ({ruleDiffs.length} change{ruleDiffs.length === 1 ? '' : 's'})

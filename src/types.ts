@@ -206,19 +206,47 @@ export interface ADKOTMDecode {
   decodedAt?: string;
 }
 
+export interface AiChatSourceRef {
+  interviewId: string;
+  fileName: string;
+  category?: ADKOTMDimensionKey;
+  subCategory?: string;
+  quote?: string;
+  isVerified: boolean;
+}
+
+export interface AiChatTableSpec {
+  title: string;
+  description?: string;
+  columns: string[];
+  rows: string[][];
+}
+
 export interface AiChatMessage {
   id: string;
   sender: 'user' | 'assistant';
   timestamp: string;
   text: string;
+  modelUsed?: string;
+  ragMode?: 'hybrid' | 'bm25';
+  sources?: AiChatSourceRef[];
   chartSpec?: {
-    type: 'pie' | 'bar' | 'histogram' | 'line' | 'map';
+    type: 'horizontal_bar' | 'stacked_bar' | 'bar' | 'pie' | 'histogram' | 'line' | 'map';
     title: string;
     description?: string;
-    data: { label: string; value: number; secondaryValue?: number; color?: string; category?: string }[];
+    data: {
+      label: string;
+      value: number;
+      secondaryValue?: number;
+      percentage?: number;
+      color?: string;
+      category?: string;
+      matchingFiles?: string[];
+    }[];
     xAxisLabel?: string;
     yAxisLabel?: string;
   };
+  tableSpec?: AiChatTableSpec;
   suggestedFormula?: CrossAnalysisFormula;
 }
 
@@ -251,6 +279,9 @@ export interface CrossAnalysisFormula {
   isCustom?: boolean;
   weights?: Partial<Record<'A' | 'D' | 'K' | 'O' | 'T' | 'M', number>>;
   tierThresholds?: number[]; // Descending cutoffs matching outputTiers (0-100 scale)
+  selectedParameterKeys?: string[]; // Real Step 3 ADKOTM parameter keys
+  dimensionPolarities?: Partial<Record<'A' | 'D' | 'K' | 'O' | 'T' | 'M', 'driver' | 'barrier'>>;
+  unstatedHandling?: 'strict_zero' | 'proportional';
 }
 
 export interface GenericCrossAnalysisEvaluation {
@@ -410,13 +441,16 @@ export interface DriveFileItem {
 export interface AiVersionHistoryItem {
   id: string;
   timestamp: number;
-  actionType: 'add_formula' | 'custom_chart' | 'edit_formula';
+  actionType: 'add_formula' | 'custom_chart' | 'edit_formula' | 'backup_before_revert' | 'copilot_rule';
   title: string;
   description: string;
   targetId?: string;
   formulaId?: string;
   formula?: CrossAnalysisFormula;
   snapshot?: any;
+  previousFormulasSnapshot?: CrossAnalysisFormula[];
+  activeFormulaId?: string;
+  changedItems?: string[];
   chartSpec?: any;
   reverted?: boolean;
   revertedAt?: number;

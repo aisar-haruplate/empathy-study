@@ -228,7 +228,7 @@ export const InputSection: React.FC<InputSectionProps> = ({
   };
 
   return (
-    <div className="bg-[#F2F5F3] rounded-[32px] shadow-sm p-5 sm:p-7 mb-8">
+    <div className="border-0 bg-[#F2F5F3] dark:bg-[#222926] rounded-[32px] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-5 sm:p-7 mb-8">
       {/* Consolidated Header */}
       <div className="mb-5">
         <h2 className="font-heading text-2xl sm:text-[28px] font-medium text-[#1C1B1F] tracking-[-0.01em]">
@@ -242,7 +242,7 @@ export const InputSection: React.FC<InputSectionProps> = ({
       {/* Two Consolidated Upload Options Side-by-Side */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
         {/* OPTION 1: Google Drive & Shared Drives */}
-        <div className="group rounded-3xl bg-[#DCE8F7]/65 p-5 sm:p-6 flex flex-col justify-between shadow-sm hover:shadow-md hover:scale-[1.01] transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
+        <div className="group rounded-3xl border-0 bg-[#DCE8F7]/65 dark:bg-[#1A201D] p-5 sm:p-6 flex flex-col justify-between shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] hover:shadow-md hover:scale-[1.01] transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
           <div>
             <div className="flex items-center justify-between mb-3 gap-2">
               <div className="flex items-center gap-3 min-w-0">
@@ -285,7 +285,7 @@ export const InputSection: React.FC<InputSectionProps> = ({
                 type="button"
                 onClick={onOpenUniversalUpload}
                 title="Upload audio, transcripts, cleaned data, or ADKOTM codes manually"
-                className="md3-btn-tonal inline-flex items-center justify-center gap-1.5 px-5 py-2.5 cursor-pointer shrink-0 whitespace-nowrap"
+                className="rounded-full border-0 inline-flex items-center justify-center gap-2 font-heading font-medium whitespace-nowrap cursor-pointer transition-all duration-200 select-none active:scale-[0.98] h-10 px-5 text-sm bg-white dark:bg-[#222926] text-[#1E2421] dark:text-[#F3F6F4] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] hover:bg-[#F2F5F3] dark:hover:bg-[#2A332F] shrink-0"
               >
                 <Upload className="w-4 h-4 text-[#4FA896]" />
                 <span>Self-Entry</span>
@@ -295,7 +295,7 @@ export const InputSection: React.FC<InputSectionProps> = ({
         </div>
 
         {/* OPTION 2: Upload from Device (Dashed Dropzone + Single/Folder Upload + Attached File Cards) */}
-        <div className="group rounded-3xl bg-[#FDFCF8] p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-sm hover:shadow-md hover:scale-[1.01] transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
+        <div className="group rounded-3xl border-0 bg-white dark:bg-[#1A201D] p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] hover:shadow-md hover:scale-[1.01] transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
           {/* Hidden native inputs: multi-file & whole-folder */}
           <input
             ref={fileInputRef}

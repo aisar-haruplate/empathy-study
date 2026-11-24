@@ -5,14 +5,12 @@ import {
   X,
   ChevronDown,
   ChevronRight,
-  Sparkles,
   Loader2,
   ArrowRight,
   AlertTriangle,
   CheckCircle2,
   Plus,
   Edit3,
-  Radar,
   Keyboard,
   FileText,
   Tags,
@@ -21,6 +19,7 @@ import {
   ChevronLeft,
   Crosshair,
 } from 'lucide-react';
+import { AssistantIcon } from '../AssistantIcon';
 import type {
   ADKOTMDecode,
   ADKOTMDimensionKey,
@@ -296,28 +295,63 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
     setFocusedFieldKey(populatedParams[0]?.param.key || null);
   }, [activeRecord?.id]);
 
-  // Hover-sync: scroll matching evidence_quote span into view in Center Pane
-  useEffect(() => {
-    if (!hoveredFieldKey || !transcriptContainerRef.current) return;
-    const target =
-      (transcriptContainerRef.current.querySelector(
-        `[data-quote-fields~="${hoveredFieldKey}"]`
-      ) as HTMLElement | null) ||
-      (transcriptContainerRef.current.querySelector(
-        `[data-quote-field="${hoveredFieldKey}"]`
-      ) as HTMLElement | null);
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }, [hoveredFieldKey]);
+  // Click-sync: smoothly scroll the middle transcript container ONLY when it overflows and the target span is out of view
+  const scrollTranscriptSpanIntoView = useCallback((fieldKey: string) => {
+    const container = transcriptContainerRef.current;
+    if (!container) return;
+    if (container.scrollHeight <= container.clientHeight + 2) return;
 
-  // Keep keyboard-focused parameter card visible in Right Pane
+    const target =
+      (container.querySelector(
+        `[data-quote-fields~="${fieldKey}"]`
+      ) as HTMLElement | null) ||
+      (container.querySelector(
+        `[data-quote-field="${fieldKey}"]`
+      ) as HTMLElement | null);
+    if (!target) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const edgeBuffer = 36;
+    const isAbove = targetRect.top < containerRect.top + edgeBuffer;
+    const isBelow = targetRect.bottom > containerRect.bottom - edgeBuffer;
+
+    if (isAbove || isBelow) {
+      const relativeTop = targetRect.top - containerRect.top + container.scrollTop;
+      const desiredScrollTop = Math.max(
+        0,
+        relativeTop - container.clientHeight / 2 + targetRect.height / 2
+      );
+      container.scrollTo({ top: desiredScrollTop, behavior: 'smooth' });
+    }
+  }, []);
+
+  // Click-sync: smoothly scroll ONLY the right-hand Copilot Coding Sheet container to bring the target card into view
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const scrollFocusedParamIntoView = useCallback((key: string) => {
     requestAnimationFrame(() => {
-      const row = codingSheetRef.current?.querySelector(
-        `[data-param-row="${key}"]`
-      ) as HTMLElement | null;
-      row?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const container = codingSheetRef.current;
+      if (!container) return;
+      const row =
+        cardRefs.current[key] ||
+        (container.querySelector(`[data-param-row="${key}"]`) as HTMLElement | null);
+      if (!row) return;
+      if (container.scrollHeight <= container.clientHeight + 2) return;
+
+      const containerRect = container.getBoundingClientRect();
+      const rowRect = row.getBoundingClientRect();
+      const edgeBuffer = 16;
+      const isAbove = rowRect.top < containerRect.top + edgeBuffer;
+      const isBelow = rowRect.bottom > containerRect.bottom - edgeBuffer;
+
+      if (isAbove || isBelow) {
+        const relativeTop = rowRect.top - containerRect.top + container.scrollTop;
+        const desiredScrollTop = Math.max(
+          0,
+          relativeTop - container.clientHeight / 2 + rowRect.height / 2
+        );
+        container.scrollTo({ top: desiredScrollTop, behavior: 'smooth' });
+      }
     });
   }, []);
 
@@ -538,8 +572,8 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
         ? Math.max(8, rect.top - containerRect.top + container.scrollTop - popoverHeight - 8)
         : Math.max(8, rect.bottom - containerRect.top + container.scrollTop + 8);
     const left = Math.min(
-      Math.max(12, rect.left - containerRect.left),
-      Math.max(12, containerRect.width - 332)
+      Math.max(8, rect.left - containerRect.left),
+      Math.max(8, containerRect.width - 344)
     );
     return { top, left };
   }, []);
@@ -643,11 +677,17 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
       }
       if (!seg.fieldKey) return;
 
-      const fieldKeys = seg.fieldKeys && seg.fieldKeys.length > 0 ? seg.fieldKeys : [seg.fieldKey];
-      const activeKey =
-        highlightPopover && fieldKeys.includes(highlightPopover.activeFieldKey)
-          ? highlightPopover.activeFieldKey
-          : fieldKeys[0];
+      const rawFieldKeys = seg.fieldKeys && seg.fieldKeys.length > 0 ? seg.fieldKeys : [seg.fieldKey];
+      // seg.fieldKeys is ordered outermost-first for visual layering; reverse so clicking an overlapping
+      // word selects the most specific/innermost decode first (e.g., O inside A) and cycles cleanly.
+      const fieldKeys = [...rawFieldKeys].reverse();
+      const isSameOverlapPopover =
+        highlightPopover &&
+        highlightPopover.fieldKeys.length === fieldKeys.length &&
+        highlightPopover.fieldKeys.every((fk) => fieldKeys.includes(fk));
+      const activeKey = isSameOverlapPopover && fieldKeys.length > 1
+        ? fieldKeys[(fieldKeys.indexOf(highlightPopover.activeFieldKey) + 1) % fieldKeys.length]
+        : fieldKeys[0];
       const offsets = resolveFieldSpanOffsets(activeTranscript, activeFieldStates, activeKey);
       const { top, left } = computePopoverAnchor(e.currentTarget.getBoundingClientRect(), 210);
       const activeItem = activeFieldStates[activeKey];
@@ -655,6 +695,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
       setSelectionPopover(null);
       setFocusedFieldKey(activeKey);
       setHoveredFieldKey(activeKey);
+      scrollFocusedParamIntoView(activeKey);
       setHighlightPopover({
         fieldKeys,
         activeFieldKey: activeKey,
@@ -670,7 +711,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
         originalSourceBeforeCrop: activeItem?.source,
       });
     },
-    [activeTranscript, activeFieldStates, computePopoverAnchor, highlightPopover]
+    [activeTranscript, activeFieldStates, computePopoverAnchor, highlightPopover, scrollFocusedParamIntoView]
   );
 
   const handleSwitchPopoverParameter = useCallback(
@@ -680,6 +721,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
       const offsets = resolveFieldSpanOffsets(activeTranscript, activeFieldStates, nextFieldKey);
       setFocusedFieldKey(nextFieldKey);
       setHoveredFieldKey(nextFieldKey);
+      scrollFocusedParamIntoView(nextFieldKey);
       setHighlightPopover({
         ...highlightPopover,
         activeFieldKey: nextFieldKey,
@@ -693,7 +735,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
         originalSourceBeforeCrop: nextItem?.source,
       });
     },
-    [highlightPopover, activeFieldStates, activeTranscript]
+    [highlightPopover, activeFieldStates, activeTranscript, scrollFocusedParamIntoView]
   );
 
   const handleEnterCropMode = useCallback(() => {
@@ -876,7 +918,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
           (container.querySelector(`[data-quote-field="${fieldKey}"]`) as HTMLElement | null);
 
         if (targetMark) {
-          targetMark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          scrollTranscriptSpanIntoView(fieldKey);
         }
 
         requestAnimationFrame(() => {
@@ -1127,13 +1169,11 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
     const range = selection.getRangeAt(0);
     if (!transcriptContainerRef.current.contains(range.commonAncestorContainer)) return;
 
-    // Resolve exact verbatim slice offsets in activeTranscript
+    // Resolve exact verbatim slice offsets in activeTranscript and snap cleanly to whole-word boundaries
     let selStart = resolveOffsetFromDomNode(range.startContainer, range.startOffset);
     let selEnd = resolveOffsetFromDomNode(range.endContainer, range.endOffset);
     if (selStart !== null && selEnd !== null) {
       if (selStart > selEnd) [selStart, selEnd] = [selEnd, selStart];
-      while (selStart < selEnd && /\s/.test(activeTranscript[selStart])) selStart++;
-      while (selEnd > selStart && /\s/.test(activeTranscript[selEnd - 1])) selEnd--;
     } else {
       const fallback = verifyEvidenceQuote(activeTranscript, rawSelectionStr);
       if (fallback) {
@@ -1142,12 +1182,39 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
       }
     }
 
+    if (selStart !== null && selEnd !== null && selEnd > selStart) {
+      // Trim leading/trailing whitespace first
+      while (selStart < selEnd && /\s/.test(activeTranscript[selStart])) selStart++;
+      while (selEnd > selStart && /\s/.test(activeTranscript[selEnd - 1])) selEnd--;
+      // Expand partial-word boundaries cleanly to whole words so no clipped fragments or slivers occur
+      while (
+        selStart > 0 &&
+        /[A-Za-z0-9''-]/.test(activeTranscript[selStart - 1]) &&
+        /[A-Za-z0-9]/.test(activeTranscript[selStart])
+      ) {
+        selStart--;
+      }
+      while (
+        selEnd < activeTranscript.length &&
+        /[A-Za-z0-9''-]/.test(activeTranscript[selEnd]) &&
+        /[A-Za-z0-9]/.test(activeTranscript[selEnd - 1])
+      ) {
+        selEnd++;
+      }
+      // Final safety trim in case of trailing whitespace
+      while (selStart < selEnd && /\s/.test(activeTranscript[selStart])) selStart++;
+      while (selEnd > selStart && /\s/.test(activeTranscript[selEnd - 1])) selEnd--;
+    }
+
     const exactQuote =
       selStart !== null && selEnd !== null && selEnd > selStart
         ? activeTranscript.slice(selStart, selEnd)
         : rawSelectionStr.replace(/\s+/g, ' ').trim();
 
     if (exactQuote.length < 2) return;
+
+    // Prevent trailing click event on an underlying <mark> from cancelling this drag selection
+    suppressNextHighlightClickRef.current = Date.now() + 260;
 
     const { top, left } = computePopoverAnchor(range.getBoundingClientRect(), 220);
 
@@ -1212,6 +1279,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
     commitFieldStates(nextStates);
     setSelectionPopover(null);
     setFocusedFieldKey(fieldKey);
+    scrollFocusedParamIntoView(fieldKey);
     window.getSelection()?.removeAllRanges();
   };
 
@@ -1293,7 +1361,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
 
   if (records.length === 0) {
     return (
-      <div className="bg-white rounded-3xl border border-[#EAE6DF] p-12 text-center shadow-studio space-y-4">
+      <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl p-12 text-center shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] space-y-4">
         <FileText className="w-9 h-9 text-[#78716C]/50 mx-auto" />
         <div>
           <h3 className="text-xl font-bold text-[#292524] tracking-[-0.02em]">No interview transcripts ready to review</h3>
@@ -1323,7 +1391,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
 
         <aside
           aria-label="Interview review queue"
-          className="bg-white rounded-3xl border border-[#EAE6DF] shadow-studio flex flex-col overflow-hidden lg:h-[calc(100vh-230px)] lg:min-h-[540px] lg:max-h-[700px]"
+          className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] flex flex-col overflow-hidden lg:h-[calc(100vh-230px)] lg:min-h-[540px] lg:max-h-[700px]"
         >
         <div className="px-4 py-3 border-b border-[#EAE6DF] bg-[#F7F5F0] flex items-center justify-between">
           <span className="font-heading text-sm font-bold uppercase tracking-wider text-[#57534E]">
@@ -1371,10 +1439,10 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                         key={record.id}
                         type="button"
                         onClick={() => onSelectRecord(record.id)}
-                        className={`w-full text-left px-3 py-2.5 rounded-2xl border transition-all duration-200 cursor-pointer ${
+                        className={`w-full text-left px-3 py-2.5 rounded-2xl border-0 transition-all duration-200 cursor-pointer ${
                           isSelected
-                            ? 'bg-[#EEF4FB] border-[#528BCA] ring-1 ring-[#528BCA]/25 shadow-2xs'
-                            : 'bg-white border-transparent hover:bg-[#F2F5F3]/70 hover:border-[#528BCA]/45'
+                            ? 'bg-[#EEF4FB] ring-2 ring-[#528BCA]/40 shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)]'
+                            : 'bg-transparent hover:bg-[#F2F5F3] dark:hover:bg-[#222926]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1.5">
@@ -1444,10 +1512,10 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                         key={record.id}
                         type="button"
                         onClick={() => onSelectRecord(record.id)}
-                        className={`w-full text-left px-3 py-2.5 rounded-2xl border transition-all duration-200 cursor-pointer ${
+                        className={`w-full text-left px-3 py-2.5 rounded-2xl border-0 transition-all duration-200 cursor-pointer ${
                           isSelected
-                            ? 'bg-[#F2FBF8] border-[#96D6C7] shadow-2xs'
-                            : 'bg-white border-transparent hover:bg-[#F7F5F0]/70 hover:border-[#EAE6DF]'
+                            ? 'bg-[#F2FBF8] ring-2 ring-[#4FA896]/40 shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)]'
+                            : 'bg-transparent hover:bg-[#F2F5F3] dark:hover:bg-[#222926]'
                         }`}
                       >
                         <div className="text-base font-semibold text-[#292524] truncate">
@@ -1590,18 +1658,41 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                     );
                   }
 
+                  const DIM_ACCENT_HEX: Record<ADKOTMDimensionKey, string> = {
+                    A: '#4FA896',
+                    O: '#E5B822',
+                    K: '#528BCA',
+                    D: '#7C8CE0',
+                    T: '#D97A75',
+                    M: '#E39A94',
+                  };
                   const edgeBarColorClass =
                     seg.dimension === 'A'
                       ? 'bg-[#4FA896]'
-                      : seg.dimension === 'D'
-                      ? 'bg-[#528BCA]'
-                      : seg.dimension === 'K'
-                      ? 'bg-[#E5B822]'
                       : seg.dimension === 'O'
-                      ? 'bg-[#D97A75]'
-                      : seg.dimension === 'T'
+                      ? 'bg-[#E5B822]'
+                      : seg.dimension === 'K'
+                      ? 'bg-[#528BCA]'
+                      : seg.dimension === 'D'
                       ? 'bg-[#7C8CE0]'
-                      : 'bg-[#727975]';
+                      : seg.dimension === 'T'
+                      ? 'bg-[#D97A75]'
+                      : 'bg-[#E39A94]';
+
+                  const segDimensions: ADKOTMDimensionKey[] =
+                    seg.dimensions && seg.dimensions.length > 0 ? seg.dimensions : [seg.dimension];
+                  const isMultiCategoryOverlap = segDimensions.length > 1;
+                  // Stack crisp 2px bottom underlines for each overlapping category (outermost to innermost)
+                  const stackedBottomShadows = isMultiCategoryOverlap
+                    ? segDimensions
+                        .slice(0, 3)
+                        .map((dim, layerIdx) => `inset 0 -${(layerIdx + 1) * 2}px 0 0 ${DIM_ACCENT_HEX[dim]}`)
+                        .join(', ')
+                    : undefined;
+                  const overlapStyle: React.CSSProperties | undefined = stackedBottomShadows
+                    ? { boxShadow: stackedBottomShadows }
+                    : undefined;
+
                   const segId = `${seg.fieldKey}-${seg.start}-${idx}`;
                   const isEdgeHovered = hoveredEdgeZone?.segKey === segId;
 
@@ -1610,7 +1701,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                     if (rects.length === 0) return null;
                     const firstRect = rects[0];
                     const lastRect = rects[rects.length - 1];
-                    const EDGE_PX = 9;
+                    const EDGE_PX = 5;
                     if (
                       e.clientY >= firstRect.top - 4 &&
                       e.clientY <= firstRect.bottom + 4 &&
@@ -1648,6 +1739,8 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                         data-seg-end={seg.end}
                         data-quote-field={seg.fieldKey}
                         data-quote-fields={segKeys.join(' ')}
+                        data-overlap-dims={segDimensions.join(',')}
+                        style={overlapStyle}
                         onPointerMove={(e) => {
                           if (directEdgeDrag || draggingEdge) return;
                           const edge = detectMarkEdge(e);
@@ -1672,8 +1765,13 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                           }
                         }}
                         onClick={(e) => handleHighlightClick(e, seg)}
-                        title={`${seg.label || seg.fieldKey} (${dimStyle.name}) — click interior to edit, or drag edges to crop`}
-                        className={`rounded-md px-1 py-0.5 transition-all duration-150 ${
+                        className={`rounded-md px-1 transition-all duration-150 ${
+                          isMultiCategoryOverlap
+                            ? segDimensions.length >= 3
+                              ? 'pt-0.5 pb-2 border-b-0'
+                              : 'pt-0.5 pb-1.5 border-b-0'
+                            : 'py-0.5'
+                        } ${
                           isEdgeHovered ? 'cursor-ew-resize' : 'cursor-pointer'
                         } ${
                           isHovered
@@ -1725,7 +1823,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                     onMouseDown={(e) => e.stopPropagation()}
                     onMouseUp={(e) => e.stopPropagation()}
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute z-30 w-[336px] bg-[#FDFCF8] rounded-3xl border border-[#D5DDD8] shadow-lg p-4 space-y-2.5"
+                    className="absolute z-30 w-[336px] border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] p-4 space-y-2.5"
                   >
                     {/* Header: Parameter Switcher Tabs if multi-field, or clickable category header pill */}
                     <div className="flex items-start justify-between gap-2">
@@ -1740,10 +1838,10 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                                 key={fk}
                                 type="button"
                                 onClick={() => handleSwitchPopoverParameter(fk)}
-                                className={`px-2.5 py-0.5 rounded-full text-xs font-medium border transition-all cursor-pointer whitespace-nowrap ${
+                                className={`border-0 px-2.5 py-0.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                                   isSelectedTab
                                     ? `${ds.badgeClass} ring-1 ring-[#1C1B1F]/30`
-                                    : 'bg-[#F2F5F3] text-[#444846] border-[#D5DDD8] hover:text-[#1C1B1F]'
+                                    : 'border-0 bg-[#F2F5F3] text-[#444846] hover:text-[#1C1B1F] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
                                 }`}
                               >
                                 {p?.dimension} · {p?.shortCode || p?.label || fk}
@@ -1984,7 +2082,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleNudgeCropBoundary('start', -1)}
-                                  className="px-2 py-0.5 rounded-full border border-[#EAE6DF] hover:bg-[#F7F5F0] font-semibold cursor-pointer"
+                                  className="border-0 px-2 py-0.5 rounded-full hover:bg-[#F7F5F0] font-semibold cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                                   title="Expand start 1 word left"
                                 >
                                   -1w
@@ -1992,7 +2090,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleNudgeCropBoundary('start', 1)}
-                                  className="px-2 py-0.5 rounded-full border border-[#EAE6DF] hover:bg-[#F7F5F0] font-semibold cursor-pointer"
+                                  className="border-0 px-2 py-0.5 rounded-full hover:bg-[#F7F5F0] font-semibold cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                                   title="Shrink start 1 word right"
                                 >
                                   +1w
@@ -2003,7 +2101,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleNudgeCropBoundary('end', -1)}
-                                  className="px-2 py-0.5 rounded-full border border-[#EAE6DF] hover:bg-[#F7F5F0] font-semibold cursor-pointer"
+                                  className="border-0 px-2 py-0.5 rounded-full hover:bg-[#F7F5F0] font-semibold cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                                   title="Shrink end 1 word left"
                                 >
                                   -1w
@@ -2011,7 +2109,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleNudgeCropBoundary('end', 1)}
-                                  className="px-2 py-0.5 rounded-full border border-[#EAE6DF] hover:bg-[#F7F5F0] font-semibold cursor-pointer"
+                                  className="border-0 px-2 py-0.5 rounded-full hover:bg-[#F7F5F0] font-semibold cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                                   title="Expand end 1 word right"
                                 >
                                   +1w
@@ -2110,7 +2208,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
               {selectionPopover && (
                 <div
                   style={{ top: selectionPopover.top, left: selectionPopover.left }}
-                  className="absolute z-30 w-[310px] bg-white rounded-2xl border border-[#EAE6DF] shadow-studio p-3.5 space-y-2.5"
+                  className="absolute z-30 w-[310px] border-0 bg-white dark:bg-[#1A201D] rounded-2xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] p-3.5 space-y-2.5"
                   onMouseDown={(e) => e.stopPropagation()}
                   onMouseUp={(e) => e.stopPropagation()}
                 >
@@ -2135,7 +2233,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                           key={opt.key}
                           type="button"
                           onClick={() => handleChoosePopoverDimension(opt.key)}
-                          className={`w-full text-left px-3 py-1.5 rounded-full border text-[13px] font-semibold cursor-pointer transition-colors ${opt.buttonClass}`}
+                          className={`border-0 w-full text-left px-3 py-1.5 rounded-full text-[13px] font-semibold cursor-pointer transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${opt.buttonClass}`}
                         >
                           {opt.label}
                         </button>
@@ -2228,7 +2326,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={onOpenNormalizeTags}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold bg-white hover:bg-[#F7F5F0] text-[#292524] border border-[#EAE6DF] shadow-2xs cursor-pointer transition-all whitespace-nowrap shrink-0"
+                    className="border-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold bg-white hover:bg-[#F7F5F0] text-[#292524] shadow-2xs cursor-pointer transition-all whitespace-nowrap shrink-0"
                     title="Standardize fragmented Product [PP] labels across records while keeping Brands [PP1]"
                   >
                     <Tags className="w-3.5 h-3.5 text-[#528BCA]" />
@@ -2245,7 +2343,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={onOpenAddDecode}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold bg-white hover:bg-[#F7F5F0] text-[#292524] border border-[#EAE6DF] shadow-2xs cursor-pointer transition-all whitespace-nowrap shrink-0"
+                    className="border-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold bg-white hover:bg-[#F7F5F0] text-[#292524] shadow-2xs cursor-pointer transition-all whitespace-nowrap shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5 text-[#292524]" /> Add Decode
                   </button>
@@ -2264,7 +2362,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                       </>
                     ) : (
                       <>
-                        <Sparkles className="w-4 h-4" /> Auto-Tag All ({records.length})
+                        <AssistantIcon className="w-4 h-4" /> Auto-Tag All ({records.length})
                       </>
                     )}
                   </button>
@@ -2274,7 +2372,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
 
             <section
               aria-label="ADKOTM Copilot Coding Sheet"
-              className="bg-white rounded-3xl border border-[#EAE6DF] shadow-studio flex flex-col overflow-hidden h-[580px] lg:h-[calc(100vh-230px)] lg:min-h-[540px] lg:max-h-[700px]"
+              className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] flex flex-col overflow-hidden h-[580px] lg:h-[calc(100vh-230px)] lg:min-h-[540px] lg:max-h-[700px]"
             >
               {/* Coding Sheet Header */}
               <div className="px-4 py-3 border-b border-[#EAE6DF] bg-[#F7F5F0] flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -2288,6 +2386,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                     </span>
                   ) : activeProgress?.status === 'needs_review' ? (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[13px] font-bold bg-[#FEFBEB] text-[#6B5306] border border-[#F7D147] whitespace-nowrap shrink-0">
+                      <AssistantIcon className="w-3.5 h-3.5" />
                       Copilot Draft • {activeProgress.populatedCount} coded
                     </span>
                   ) : (
@@ -2303,12 +2402,12 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                     disabled={isScanningSignals || !activeTranscript}
                     onClick={handleScanMissedSignals}
                     title="Scan cleaned transcript for uncoded behavioral, brand, or health cues"
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[13px] font-semibold bg-white hover:bg-[#EEF4FB] text-[#292524] border border-[#EAE6DF] hover:border-[#528BCA]/45 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                    className="border-0 inline-flex items-center gap-1 px-3 py-1 rounded-full text-[13px] font-semibold bg-white hover:bg-[#EEF4FB] text-[#292524] cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                   >
                     {isScanningSignals ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
-                      <Radar className="w-3.5 h-3.5 text-[#528BCA]" />
+                      <AssistantIcon className="w-3.5 h-3.5 text-[#528BCA]" />
                     )}
                     Scan Gaps
                   </button>
@@ -2319,7 +2418,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
             <div ref={codingSheetRef} className="flex-1 overflow-y-auto p-4 space-y-3">
               {!activeRecord.adkotmDecode ? (
                 <div className="py-16 px-4 text-center space-y-4">
-                  <Sparkles className="w-8 h-8 text-[#D97A75] mx-auto opacity-90" />
+                  <AssistantIcon className="w-8 h-8 text-[#D97A75] mx-auto opacity-90" />
                   <div>
                     <h4 className="text-xl font-bold text-[#292524]">
                       Ready for Copilot Draft
@@ -2343,7 +2442,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                       </>
                     ) : (
                       <>
-                        <Sparkles className="w-4 h-4" /> Run Copilot Draft
+                        <AssistantIcon className="w-4 h-4" /> Run Copilot Draft
                       </>
                     )}
                   </button>
@@ -2352,7 +2451,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                 <>
                   {/* Populated Parameter Rows */}
                   {populatedParams.length === 0 ? (
-                    <div className="p-6 rounded-2xl border border-dashed border-[#EAE6DF] text-center text-base text-[#57534E] leading-relaxed">
+                    <div className="p-6 rounded-2xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] text-center text-base text-[#57534E] leading-relaxed">
                       All extracted parameters were rejected or unstated — highlight text in the transcript or expand unstated fields below.
                     </div>
                   ) : (
@@ -2362,22 +2461,42 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                         item.confidence === 'REVIEW_NEEDED' && item.status === 'STAGED';
                       const isAccepted = item.status === 'ACCEPTED' || item.status === 'MANUAL';
                       const isFocused = focusedFieldKey === param.key;
+                      const isLinkedOverlapCard = Boolean(
+                        highlightPopover &&
+                          highlightPopover.fieldKeys.length > 1 &&
+                          highlightPopover.fieldKeys.includes(param.key) &&
+                          !isFocused
+                      );
                       const isEditingThis = editingFieldKey === param.key;
 
                       return (
                         <div
                           key={param.key}
+                          ref={(el) => {
+                            cardRefs.current[param.key] = el;
+                          }}
                           data-param-row={param.key}
-                          onMouseEnter={() => setHoveredFieldKey(param.key)}
-                          onMouseLeave={() => setHoveredFieldKey(null)}
-                          onClick={() => setFocusedFieldKey(param.key)}
-                          className={`rounded-2xl border p-4 transition-all duration-200 ${
+                          onClick={() => {
+                            setFocusedFieldKey(param.key);
+                            scrollTranscriptSpanIntoView(param.key);
+                          }}
+                          className={`rounded-2xl border-0 p-4 shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] transition-all duration-200 cursor-pointer ${
+                            isFocused
+                              ? 'ring-2 ring-[#528BCA]/45'
+                              : ''
+                          } ${
                             isReviewNeeded
-                              ? 'border-[#F7D147] bg-[#FEFBEB]/65'
+                              ? 'bg-[#FEFBEB]/80'
                               : isAccepted
-                              ? 'border-[#96D6C7] bg-[#F2FBF8]/65'
-                              : 'border-[#EAE6DF] bg-white'
-                          } ${isFocused ? 'ring-2 ring-[#528BCA]/45' : 'hover:border-[#D6CFC5]'}`}
+                              ? 'bg-[#F2FBF8]/80'
+                              : 'bg-[#F2F5F3] dark:bg-[#222926]'
+                          } ${
+                            isFocused
+                              ? ''
+                              : isLinkedOverlapCard
+                              ? 'ring-2 ring-[#528BCA]/35 bg-[#F2F7FC]/45'
+                              : 'hover:border-[#528BCA]/45 hover:shadow-2xs'
+                          }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5 min-w-0">
@@ -2450,7 +2569,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                                       <button
                                         type="button"
                                         onClick={() => handleOpenCropFromCard(param.key)}
-                                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[13px] font-bold text-[#234B78] bg-[#F2F7FC] hover:bg-[#E4EEF9] border border-[#528BCA]/40 cursor-pointer whitespace-nowrap shrink-0"
+                                        className="border-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[13px] font-bold text-[#234B78] bg-[#F2F7FC] hover:bg-[#E4EEF9] cursor-pointer whitespace-nowrap shrink-0 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                                       >
                                         <Crosshair className="w-3.5 h-3.5" /> Crop in Transcript
                                       </button>
@@ -2508,7 +2627,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                                   handleStartInlineEdit(param.key);
                                 }}
                                 title="Click to edit normalized code and evidence quote"
-                                className="w-full text-left group flex items-center justify-between gap-2 rounded-xl px-2 py-1 -mx-2 hover:bg-white/80 cursor-text"
+                                className="w-full text-left group flex items-center justify-between gap-2 rounded-full px-2 py-1 -mx-2 hover:bg-white/80 cursor-text"
                               >
                                 <span className="text-base font-semibold text-[#292524] break-words leading-relaxed">
                                   {item.code}
@@ -2518,13 +2637,10 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                             )}
                           </div>
 
-                          {/* 1-line muted evidence_quote preview */}
+                          {/* Full verbatim evidence_quote preview (no mid-thought ... truncation) */}
                           {!isEditingThis && item.evidence_quote && (
-                            <div className="mt-1.5 flex items-center justify-between gap-2">
-                              <p
-                                className="text-[15px] text-[#57534E] italic truncate leading-relaxed"
-                                title={item.evidence_quote}
-                              >
+                            <div className="mt-1.5 flex items-start justify-between gap-2">
+                              <p className="text-[15px] text-[#57534E] italic break-words leading-relaxed">
                                 "{item.evidence_quote}"
                               </p>
                               {activeTranscript &&
@@ -2547,10 +2663,10 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                                 handleAcceptField(param.key);
                               }}
                               aria-label={`Accept ${param.label}`}
-                              className={`inline-flex items-center justify-center gap-1 py-1.5 px-3 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                              className={`border-0 inline-flex items-center justify-center gap-1 py-1.5 px-3 rounded-full text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                                 isAccepted
-                                  ? 'bg-[#96D6C7] text-[#1E4D42] border-[#96D6C7]'
-                                  : 'bg-white hover:bg-[#F2FBF8] text-[#1E4D42] border-[#96D6C7]'
+                                  ? 'border-0 bg-[#96D6C7] text-[#1E4D42] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                                  : 'border-0 bg-white hover:bg-[#F2FBF8] text-[#1E4D42] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
                               }`}
                             >
                               <Check className="w-3.5 h-3.5" />
@@ -2563,7 +2679,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                                 handleRejectField(param.key);
                               }}
                               aria-label={`Reject ${param.label}`}
-                              className="inline-flex items-center justify-center gap-1 py-1.5 px-3 rounded-full text-[13px] font-semibold border bg-white hover:bg-[#FDF4F3] text-[#7A3A36] border-[#EAE6DF] hover:border-[#D97A75]/45 transition-colors cursor-pointer whitespace-nowrap"
+                              className="border-0 inline-flex items-center justify-center gap-1 py-1.5 px-3 rounded-full text-[13px] font-semibold bg-white hover:bg-[#FDF4F3] text-[#7A3A36] transition-colors cursor-pointer whitespace-nowrap shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                             >
                               <X className="w-3.5 h-3.5" />
                               Reject
@@ -2579,7 +2695,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                     <div className="pt-2 space-y-2.5">
                       <div className="flex items-center justify-between px-1">
                         <span className="font-heading text-[13px] font-bold uppercase tracking-wider text-[#6B5306] flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-[#6B5306]" />
+                          <AssistantIcon className="w-3.5 h-3.5 text-[#6B5306]" />
                           Missed Signals Detected ({activeMissedSignals.length})
                         </span>
                       </div>
@@ -2589,7 +2705,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                         return (
                           <div
                             key={sig.id}
-                            className="rounded-2xl border border-[#F7D147] bg-[#FEFBEB] p-4 space-y-2"
+                            className="rounded-2xl border-0 bg-[#FEFBEB] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-4 space-y-2"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5 min-w-0">
@@ -2656,7 +2772,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                             return (
                               <div
                                 key={param.key}
-                                className="rounded-xl border border-[#EAE6DF] bg-[#F7F5F0]/60 px-3 py-2 flex items-center justify-between gap-2"
+                                className="rounded-xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] px-3 py-2 flex items-center justify-between gap-2"
                               >
                                 <div className="flex items-center gap-1.5 min-w-0">
                                   <span
@@ -2722,7 +2838,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                   type="button"
                   disabled={decodingId === activeRecord.id || !activeTranscript}
                   onClick={() => onDecodeSingle(activeRecord)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold bg-white hover:bg-[#EEF4FB] text-[#292524] border border-[#EAE6DF] hover:border-[#528BCA]/45 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                  className="border-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold bg-white hover:bg-[#EEF4FB] text-[#292524] disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                 >
                   {decodingId === activeRecord.id ? (
                     <>
@@ -2730,7 +2846,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-3.5 h-3.5 text-[#D97A75]" />
+                      <AssistantIcon className="w-3.5 h-3.5 text-[#D97A75]" />
                       Re-run Copilot
                     </>
                   )}

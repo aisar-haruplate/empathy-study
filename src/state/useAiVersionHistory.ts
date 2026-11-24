@@ -3,9 +3,11 @@ import type { AiVersionHistoryItem, CrossAnalysisFormula } from '../types';
 
 const VERSION_HISTORY_KEY = 'empathy_ai_version_history';
 const FORMULAS_KEY = 'empathy_cross_analysis_formulas';
+const ACTIVE_FORMULA_KEY = 'empathy_active_formula_id';
 
 /**
- * Thin React state hook managing AI Copilot version history and formula revert actions.
+ * Thin React state hook managing AI Copilot version history, automatic pre-revert backups,
+ * and formula revert actions persisted in localStorage.
  */
 export function useAiVersionHistory() {
   const [aiVersionHistory, setAiVersionHistory] = useState<AiVersionHistoryItem[]>(() => {
@@ -29,27 +31,35 @@ export function useAiVersionHistory() {
   const addFormulaFromAi = (formula: CrossAnalysisFormula) => {
     try {
       const saved = localStorage.getItem(FORMULAS_KEY);
-      let current: CrossAnalysisFormula[] = saved ? JSON.parse(saved) : [];
-      if (!current.some((f) => f.id === formula.id)) {
-        current = [...current, formula];
-        localStorage.setItem(FORMULAS_KEY, JSON.stringify(current));
-        window.dispatchEvent(new Event('empathy_formulas_updated'));
-      }
+      const previousFormulas: CrossAnalysisFormula[] = saved ? JSON.parse(saved) : [];
+      const existsIdx = previousFormulas.findIndex((f) => f.id === formula.id);
+      const nextFormulas =
+        existsIdx >= 0
+          ? previousFormulas.map((f) => (f.id === formula.id ? { ...formula, isCustom: true } : f))
+          : [...previousFormulas, { ...formula, isCustom: true }];
+
+      localStorage.setItem(FORMULAS_KEY, JSON.stringify(nextFormulas));
+      localStorage.setItem(ACTIVE_FORMULA_KEY, formula.id);
+      window.dispatchEvent(new CustomEvent('empathy_formulas_updated', { detail: { activeFormulaId: formula.id } }));
 
       const versionItem: AiVersionHistoryItem = {
         id: 'ver_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
         timestamp: Date.now(),
-        actionType: 'add_formula',
+        actionType: existsIdx >= 0 ? 'edit_formula' : 'add_formula',
         targetId: formula.id,
+        formulaId: formula.id,
         title: formula.name,
-        description: `${formula.description} (${formula.code} | ${formula.analysisCodes})`,
+        description: `${formula.description} (${formula.code}${formula.analysisCodes ? ` | ${formula.analysisCodes}` : ''})`,
         snapshot: formula,
+        previousFormulasSnapshot: previousFormulas,
+        activeFormulaId: formula.id,
+        changedItems: [`Formula "${formula.name}" (${formula.code})`],
         reverted: false,
       };
 
       setAiVersionHistory((prev) => [
         versionItem,
-        ...prev.filter((v) => v.targetId !== formula.id),
+        ...prev.filter((v) => v.targetId !== formula.id || v.actionType === 'backup_before_revert'),
       ]);
     } catch (e) {
       console.warn('Failed to save AI formula to localStorage', e);
@@ -71,17 +81,56 @@ export function useAiVersionHistory() {
   };
 
   const revertAiAction = (versionId: string) => {
-    setAiVersionHistory((prev) =>
-      prev.map((v) => {
-        if (v.id === versionId) {
-          if (v.targetId) {
-            removeStoredFormula(v.targetId);
-          }
-          return { ...v, reverted: true, revertedAt: Date.now() };
+    setAiVersionHistory((prev) => {
+      const target = prev.find((v) => v.id === versionId);
+      if (!target) return prev;
+
+      // Save an automatic pre-revert backup snapshot so no work is ever lost
+      let currentFormulas: CrossAnalysisFormula[] = [];
+      try {
+        const raw = localStorage.getItem(FORMULAS_KEY);
+        if (raw) currentFormulas = JSON.parse(raw);
+      } catch {
+        // ignore
+      }
+
+      if (target.actionType === 'backup_before_revert' && Array.isArray(target.snapshot)) {
+        try {
+          localStorage.setItem(FORMULAS_KEY, JSON.stringify(target.snapshot));
+          window.dispatchEvent(new Event('empathy_formulas_updated'));
+        } catch {
+          // ignore
         }
-        return v;
-      })
-    );
+      } else if (Array.isArray(target.previousFormulasSnapshot)) {
+        try {
+          localStorage.setItem(FORMULAS_KEY, JSON.stringify(target.previousFormulasSnapshot));
+          window.dispatchEvent(new Event('empathy_formulas_updated'));
+        } catch {
+          // ignore
+        }
+      } else if (target.targetId) {
+        removeStoredFormula(target.targetId);
+      }
+
+      const backupSnapshot: AiVersionHistoryItem = {
+        id: 'bak_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+        timestamp: Date.now(),
+        actionType: 'backup_before_revert',
+        title: `Pre-Revert Backup (${target.title})`,
+        description: `Automatic safety snapshot captured before reverting "${target.title}".`,
+        snapshot: currentFormulas,
+        changedItems: currentFormulas.map((f) => f.name),
+        reverted: false,
+      };
+
+      const updated = prev.map((v) =>
+        v.id === versionId ? { ...v, reverted: true, revertedAt: Date.now() } : v
+      );
+
+      return target.actionType === 'backup_before_revert'
+        ? updated
+        : [backupSnapshot, ...updated];
+    });
   };
 
   const revertFormulaById = (formulaId: string) => {

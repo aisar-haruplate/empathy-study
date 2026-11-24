@@ -1022,7 +1022,7 @@ export default function App() {
             {authError && (
               <div
                 role="alert"
-                className="bg-[#FDF4F3] border border-[#D97A75]/50 rounded-2xl p-4 flex items-start justify-between gap-4 text-sm text-[#7A3A36]"
+                className="bg-[#FDF4F3] border-0 rounded-2xl p-4 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] flex items-start justify-between gap-4 text-sm text-[#7A3A36]"
               >
                 <div className="flex items-start gap-2.5 min-w-0">
                   <AlertCircle className="w-4 h-4 text-[#D97A75] shrink-0 mt-0.5" />
@@ -1087,7 +1087,7 @@ export default function App() {
 
             {/* Top Duplicate Interview Session Reminder Banner */}
             {duplicateSessions.length > 0 && (
-              <div className="bg-[#FDF4F3] border border-[#D97A75]/55 rounded-3xl p-4 sm:p-5 shadow-studio text-[#7A3A36] flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="bg-[#FDF4F3] border-0 rounded-3xl p-4 sm:p-5 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] text-[#7A3A36] flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
                   <div className="w-10 h-10 rounded-2xl bg-[#D97A75] text-white flex items-center justify-center shrink-0">
                     <AlertTriangle className="w-5 h-5" />
@@ -1121,7 +1121,7 @@ export default function App() {
 
             {/* Split Recordings Detected Alert Banner */}
             {recordingAudit.splitRecordingPairs.length > 0 && (
-              <div className="bg-[#FEFBEB] border border-[#F7D147] rounded-3xl p-4 sm:p-5 shadow-studio text-[#6B5306] flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="bg-[#FEFBEB] border-0 rounded-3xl p-4 sm:p-5 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] text-[#6B5306] flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
                   <div className="w-10 h-10 rounded-2xl bg-[#F7D147] text-[#292524] flex items-center justify-center shrink-0">
                     <GitMerge className="w-5 h-5" />
@@ -1158,7 +1158,7 @@ export default function App() {
 
             {/* Exact Duplicate Recordings Alert Banner */}
             {recordingAudit.exactDuplicateRecordIds.size > 0 && (
-              <div className="bg-[#FDF4F3] border border-[#D97A75]/55 rounded-3xl p-4 sm:p-5 shadow-studio text-[#7A3A36] flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="bg-[#FDF4F3] border-0 rounded-3xl p-4 sm:p-5 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] text-[#7A3A36] flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
                   <div className="w-10 h-10 rounded-2xl bg-[#D97A75] text-white flex items-center justify-center shrink-0">
                     <AlertTriangle className="w-5 h-5" />
@@ -1192,8 +1192,8 @@ export default function App() {
 
             {/* Transcript Results: Either Grouped by Date Folder or Flat List */}
             {records.length === 0 ? (
-              <div className="bg-white rounded-3xl border border-[#EAE6DF] p-12 text-center shadow-studio">
-                <div className="w-14 h-14 rounded-2xl bg-[#F7F5F0] border border-[#EAE6DF] text-[#78716C] flex items-center justify-center mx-auto mb-3.5">
+              <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl p-12 text-center shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]">
+                <div className="w-14 h-14 rounded-2xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] text-[#78716C] flex items-center justify-center mx-auto mb-3.5">
                   <Inbox className="w-7 h-7" />
                 </div>
                 <h3 className="text-xl font-bold text-[#292524] tracking-[-0.02em]">

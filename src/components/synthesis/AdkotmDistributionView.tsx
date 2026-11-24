@@ -16,6 +16,8 @@ import {
 import type { ADKOTMDimensionKey, InterviewRecord } from '../../types';
 import { AdkotmAnalyticsEngine } from '../../domain/adkotm';
 import { stripRecordingExtension } from '../../lib/adkotmCopilot';
+import { SlidingPillTabs } from '../ui/SlidingPillTabs';
+import { lerpInt, useChartReveal } from '../../hooks/useChartReveal';
 
 interface AdkotmDistributionViewProps {
   records: InterviewRecord[];
@@ -273,6 +275,11 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
   const selectedRow =
     selectedCode === 'ALL' ? null : chartRows.find((r) => r.key === selectedCode) || null;
 
+  const { ref: distRevealRef, progress: revealProgress, rowProgress } = useChartReveal(
+    `step3-dist-${allEligibleRecords.length}-${scopedSnapshot.totalSignals}`,
+    { durationMs: 700, staggerTailMs: 240 }
+  );
+
   // Per-recording quick summary for the collapsed drawer
   const recordingBreakdowns = useMemo(() => {
     if (!showAdvancedRows) return [];
@@ -290,7 +297,7 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
 
   if (allEligibleRecords.length === 0) {
     return (
-      <div className="bg-[#F2F5F3] rounded-3xl p-8 text-center shadow-sm">
+      <div className="border-0 bg-[#F2F5F3] dark:bg-[#222926] rounded-3xl p-8 text-center shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)]">
         <BarChart3 className="w-8 h-8 text-[#528BCA] mx-auto mb-2.5" />
         <h3 className="font-heading text-xl font-medium text-[#1C1B1F]">
           No Decoded Interviews Available Yet
@@ -306,6 +313,7 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
     <div className={embedded ? 'space-y-5' : 'space-y-5 bg-[#FDFCF8] p-4 sm:p-6 rounded-[32px]'}>
       {/* TOP SECTION: All-Category ADKOTM Breakdown Chart */}
       <section
+        ref={distRevealRef}
         aria-label="All ADKOTM Categories Breakdown"
         className="bg-[#F2F5F3] rounded-[32px] p-5 sm:p-6 shadow-sm space-y-5"
       >
@@ -362,51 +370,38 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
         </div>
 
         {/* Quick Code Switcher (All / A / D / K / O / T / M) */}
-        <div
-          role="tablist"
-          aria-label="Select ADKOTM dimension"
-          className="flex items-center gap-1.5 flex-wrap"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={selectedCode === 'ALL'}
-            onClick={() => handleSelectCode('ALL')}
-            className={`min-h-[40px] px-4 py-1.5 rounded-full text-sm font-medium transition-all cursor-pointer active:scale-95 ${
-              selectedCode === 'ALL'
-                ? 'bg-[#528BCA] text-white shadow-xs'
-                : 'bg-[#E7ECE9] text-[#444846] hover:bg-[#DCE8F7] hover:text-[#132B47]'
-            }`}
-          >
-            All ({scopedSnapshot.totalSignals})
-          </button>
-          {chartRows.map((row) => {
-            const isActive = selectedCode === row.key;
-            return (
-              <button
-                key={row.key}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => handleSelectCode(row.key)}
-                className={`min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium transition-all cursor-pointer active:scale-95 ${
-                  isActive
-                    ? 'bg-[#528BCA] text-white shadow-xs'
-                    : 'bg-[#FDFCF8] text-[#1C1B1F] hover:bg-[#DCE8F7] hover:text-[#132B47]'
-                }`}
-              >
-                <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: isActive ? '#FDF3C7' : row.meta.color }}
-                />
-                <span>{row.key}</span>
-                <span className={`text-xs tabular-nums ${isActive ? 'text-white/90' : 'text-[#444846]'}`}>
-                  {row.sharePct}%
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <SlidingPillTabs
+          ariaLabel="Select ADKOTM dimension"
+          size="sm"
+          value={selectedCode}
+          onChange={handleSelectCode}
+          className="bg-[#E7ECE9] dark:bg-[#1A201D]"
+          items={[
+            { value: 'ALL' as const, label: `All (${scopedSnapshot.totalSignals})` },
+            ...chartRows.map((row) => {
+              const isActive = selectedCode === row.key;
+              return {
+                value: row.key,
+                label: (
+                  <>
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: isActive ? '#FDF3C7' : row.meta.color }}
+                    />
+                    <span>{row.key}</span>
+                    <span
+                      className={`text-xs tabular-nums ${
+                        isActive ? 'text-white/90' : 'text-[#444846] dark:text-[#A3B0AA]'
+                      }`}
+                    >
+                      {row.sharePct}%
+                    </span>
+                  </>
+                ),
+              };
+            }),
+          ]}
+        />
 
         {/* Unified 100% Proportion Strip */}
         {scopedSnapshot.totalSignals > 0 && (
@@ -423,7 +418,7 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
                   type="button"
                   onClick={() => handleSelectCode(row.key)}
                   style={{
-                    width: `${Math.max(row.sharePct, 3)}%`,
+                    width: `${Math.max(row.sharePct, 3) * revealProgress}%`,
                     backgroundColor: row.meta.color,
                   }}
                   title={`${row.meta.name}: ${row.sharePct}% (${row.signals} signals)`}
@@ -438,9 +433,10 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
 
         {/* Interactive 6-Dimension Bar Chart Rows */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          {chartRows.map((row) => {
+          {chartRows.map((row, idx) => {
             const Icon = row.meta.icon;
             const isSelected = selectedCode === row.key;
+            const p = rowProgress(idx);
             return (
               <button
                 key={row.key}
@@ -465,8 +461,8 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-xs tabular-nums shrink-0">
-                    <span className="font-semibold text-[#1C1B1F]">{row.sharePct}%</span>
-                    <span className="text-[#444846]">{row.signals} signals</span>
+                    <span className="font-semibold text-[#1C1B1F]">{lerpInt(row.sharePct, p)}%</span>
+                    <span className="text-[#444846]">{lerpInt(row.signals, p)} signals</span>
                     <span className="px-2 py-0.5 rounded-full bg-[#E7ECE9] text-[#444846]">
                       {row.coverageRatio}
                     </span>
@@ -474,9 +470,9 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
                 </div>
                 <div className="w-full h-2 rounded-full bg-[#E7ECE9] overflow-hidden">
                   <div
-                    className="h-full rounded-full transition-all duration-300"
+                    className="h-full rounded-full origin-left"
                     style={{
-                      width: `${Math.min(100, row.sharePct)}%`,
+                      width: `${Math.min(100, row.sharePct) * p}%`,
                       backgroundColor: row.meta.color,
                     }}
                   />
@@ -490,7 +486,7 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
       {/* BELOW THE CHART: Focused Breakdown for Selected Code */}
       <section
         aria-label="Selected ADKOTM code breakdown"
-        className="bg-[#FDFCF8] rounded-[32px] p-5 sm:p-6 shadow-sm border border-[#D5DDD8]/70 space-y-5"
+        className="border-0 bg-white dark:bg-[#1A201D] rounded-[32px] p-5 sm:p-6 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] space-y-5"
       >
         {/* Selected Dimension Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#D5DDD8]">

@@ -20,6 +20,8 @@ import {
   Upload,
   GitMerge,
   AlertTriangle,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { InterviewRecord } from '../../types';
 import { RecordAuditInfo } from '../../lib/recordingAudit';
@@ -48,6 +50,7 @@ export const TranscriptCard: React.FC<TranscriptCardProps> = ({
   const [audioCurrentTime, setAudioCurrentTime] = useState(0);
   const [audioDuration, setAudioDuration] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
+  const [showTranscript, setShowTranscript] = useState(false);
   const [editText, setEditText] = useState(record.transcript || '');
   const audioRef = useRef<HTMLAudioElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -163,14 +166,14 @@ export const TranscriptCard: React.FC<TranscriptCardProps> = ({
             return (
               <div
                 key={idx}
-                className={`p-4 rounded-xl border text-base transition-colors ${
+                className={`p-4 rounded-xl border-0 shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] text-base transition-colors ${
                   isInterviewer
-                    ? 'bg-[#EEF4FB] border-[#528BCA]/35'
+                    ? 'bg-[#EEF4FB]'
                     : isChild
-                    ? 'bg-[#F2FBF8] border-[#96D6C7]'
+                    ? 'bg-[#F2FBF8]'
                     : isDoctor
-                    ? 'bg-[#F2F7FC] border-[#528BCA]/40'
-                    : 'bg-[#F7F5F0]/70 border-[#EAE6DF]'
+                    ? 'bg-[#F2F7FC]'
+                    : 'bg-[#F2F5F3] dark:bg-[#222926]'
                 }`}
               >
                 <div className="flex items-center gap-2 mb-1.5 font-semibold">
@@ -214,12 +217,12 @@ export const TranscriptCard: React.FC<TranscriptCardProps> = ({
 
   return (
     <article
-      className={`rounded-2xl transition-all duration-200 overflow-hidden flex flex-col ${
+      className={`rounded-2xl border-0 transition-all duration-200 overflow-hidden flex flex-col shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] ${
         isExactDuplicate
-          ? 'bg-[#FDF4F3]/50 border-2 border-[#D97A75]'
+          ? 'bg-[#FDF4F3]/50 ring-2 ring-[#D97A75]/60'
           : isSplitRecording
-          ? 'bg-[#FEFBEB]/40 border-2 border-[#F7D147]'
-          : 'bg-white border border-[#EAE6DF] shadow-2xs hover:border-[#D6CFC5]'
+          ? 'bg-[#FEFBEB]/40 ring-2 ring-[#F7D147]/70'
+          : 'bg-white dark:bg-[#1A201D]'
       }`}
     >
       {/* Split Recording Banner (Same name, different conversation turns -> Ask user to combine) */}
@@ -292,12 +295,16 @@ export const TranscriptCard: React.FC<TranscriptCardProps> = ({
 
       {/* Header bar */}
       <div
-        className={`px-4 py-3 border-b flex items-start justify-between gap-3 ${
+        className={`px-4 py-3 flex items-start justify-between gap-3 ${
+          (showTranscript || isEditing || record.status !== 'completed' || Boolean(record.audioUrl))
+            ? 'border-b'
+            : ''
+        } ${
           isExactDuplicate
-            ? 'bg-[#FDF4F3]/70 border-[#D97A75]/35'
+            ? 'bg-[#FDF4F3]/70 dark:bg-[#2A1D1D] border-[#D97A75]/35'
             : isSplitRecording
-            ? 'bg-[#FEFBEB]/60 border-[#F7D147]/50'
-            : 'border-[#EAE6DF] bg-[#F7F5F0]/70'
+            ? 'bg-[#FEFBEB]/60 dark:bg-[#262317] border-[#F7D147]/50'
+            : 'border-[#EAE6DF] bg-[#F7F5F0]/70 dark:bg-[#1E2522] dark:border-[#2E3834] hover:dark:bg-[#242D29]'
         }`}
       >
         <div className="flex items-start gap-2.5 min-w-0">
@@ -393,7 +400,9 @@ export const TranscriptCard: React.FC<TranscriptCardProps> = ({
                   type="button"
                   onClick={() => {
                     setEditText(record.transcript || '');
-                    setIsEditing(!isEditing);
+                    const nextEditing = !isEditing;
+                    setIsEditing(nextEditing);
+                    if (nextEditing) setShowTranscript(true);
                   }}
                   title="Edit or replace transcript manually"
                   className="p-1.5 text-[#57534E] hover:text-[#292524] rounded-full hover:bg-white transition-colors cursor-pointer"
@@ -421,6 +430,25 @@ export const TranscriptCard: React.FC<TranscriptCardProps> = ({
                   <RotateCw className="w-4 h-4" />
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => setShowTranscript((prev) => !prev)}
+                aria-expanded={showTranscript}
+                title={showTranscript ? 'Hide transcript dialogue' : 'Show transcript dialogue'}
+                className={`border-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
+                  showTranscript
+                    ? 'border-0 bg-[#528BCA] text-white shadow-2xs'
+                    : 'border-0 bg-[#EEF4FB] text-[#234B78] hover:bg-[#DCE8F7] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                }`}
+              >
+                <span>{showTranscript ? 'Hide Transcript' : 'Show Transcript'}</span>
+                {showTranscript ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </button>
             </>
           )}
 
@@ -436,7 +464,7 @@ export const TranscriptCard: React.FC<TranscriptCardProps> = ({
             type="button"
             onClick={() => onDelete(record.id)}
             title="Remove recording"
-            className="p-1.5 text-[#78716C] hover:text-[#7A3A36] rounded-full hover:bg-[#FDF4F3] transition-colors cursor-pointer"
+            className="p-1.5 text-[#D97A75] hover:text-[#ED5353] rounded-full hover:bg-[#FDF4F3] transition-colors cursor-pointer"
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -492,11 +520,12 @@ export const TranscriptCard: React.FC<TranscriptCardProps> = ({
         </div>
       )}
 
-      {/* Transcript Body / Status Area */}
+      {/* Transcript Body / Status Area (collapsed by default for completed transcripts) */}
+      {(isEditing || record.status !== 'completed' || showTranscript) && (
       <div className="p-5 flex-1">
         {/* Inline Manual Transcript Editor */}
         {isEditing && (
-          <div className="mb-4 p-4 rounded-2xl bg-[#F7F5F0] border border-[#EAE6DF] space-y-3">
+          <div className="mb-4 p-4 rounded-2xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-[13px] font-bold text-[#292524] uppercase tracking-wider flex items-center gap-1.5">
                 <Edit3 className="w-3.5 h-3.5 text-[#528BCA]" /> Edit / Replace Transcript Manually
@@ -504,7 +533,7 @@ export const TranscriptCard: React.FC<TranscriptCardProps> = ({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1 px-3.5 py-1.5 text-[13px] font-semibold rounded-full bg-white border border-[#EAE6DF] text-[#292524] hover:bg-[#EEF4FB] hover:border-[#528BCA]/45 cursor-pointer"
+                className="border-0 inline-flex items-center gap-1 px-3.5 py-1.5 text-[13px] font-semibold rounded-full bg-white text-[#292524] hover:bg-[#EEF4FB] cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
               >
                 <Upload className="w-3.5 h-3.5" /> Upload File (.txt)
               </button>
@@ -561,7 +590,7 @@ export const TranscriptCard: React.FC<TranscriptCardProps> = ({
         )}
 
         {record.status === 'error' && !isEditing && (
-          <div className="p-4 rounded-2xl bg-[#FDF4F3] border border-[#D97A75]/45 text-[#7A3A36] text-base space-y-3">
+          <div className="p-4 rounded-2xl border-0 bg-[#FDF4F3] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] text-[#7A3A36] text-base space-y-3">
             <div className="flex items-center gap-2 font-semibold">
               <AlertCircle className="w-4 h-4 text-[#D97A75] shrink-0" />
               <span>
@@ -585,7 +614,7 @@ export const TranscriptCard: React.FC<TranscriptCardProps> = ({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-semibold rounded-full bg-white border border-[#EAE6DF] text-[#292524] hover:bg-[#F7F5F0] cursor-pointer"
+                className="border-0 inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-semibold rounded-full bg-white text-[#292524] hover:bg-[#F7F5F0] cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
               >
                 <Upload className="w-3.5 h-3.5 text-[#57534E]" /> Upload Transcript (.txt)
               </button>
@@ -606,7 +635,7 @@ export const TranscriptCard: React.FC<TranscriptCardProps> = ({
         {record.status === 'completed' && record.transcript && !isEditing && (
           <div>
             {record.transcript.toLowerCase().includes('no audible speech') && (
-              <div className="mb-3 p-4 rounded-2xl bg-[#FEFBEB] border border-[#F7D147] text-base text-[#6B5306] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="mb-3 p-4 rounded-2xl border-0 bg-[#FEFBEB] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] text-base text-[#6B5306] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div>
                   <p className="font-semibold text-[#292524]">Multilingual audio notice</p>
                   <p className="text-[15px] text-[#57534E] mt-0.5 leading-relaxed">
@@ -620,7 +649,7 @@ export const TranscriptCard: React.FC<TranscriptCardProps> = ({
                       setEditText(record.transcript || '');
                       setIsEditing(true);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-semibold rounded-full bg-white border border-[#EAE6DF] text-[#292524] hover:bg-[#F7F5F0] cursor-pointer"
+                    className="border-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-semibold rounded-full bg-white text-[#292524] hover:bg-[#F7F5F0] cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     Upload / Edit
@@ -648,6 +677,7 @@ export const TranscriptCard: React.FC<TranscriptCardProps> = ({
           </div>
         )}
       </div>
+      )}
     </article>
   );
 };

@@ -42,12 +42,12 @@ const CategoryCardShell: React.FC<CardShellProps> = ({
   extraAction,
   children,
 }) => (
-  <div className="bg-[#FDFCF8] rounded-3xl border border-[#D4DFD9] p-5 flex flex-col gap-3.5 shadow-2xs">
+  <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl p-6 flex flex-col gap-4 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <span
-            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border"
+            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] uppercase tracking-[0.08em] font-semibold border"
             style={{
               backgroundColor: badgeStyle.bg,
               color: badgeStyle.text,
@@ -56,14 +56,14 @@ const CategoryCardShell: React.FC<CardShellProps> = ({
           >
             {badgeText}
           </span>
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-[#F2F5F3] text-[#4F5E57] border border-[#E0E7E3]">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-normal tabular-nums bg-[#F2F5F3] text-[#64748B] border border-[#E2E6E4]">
             {coverageText}
           </span>
         </div>
-        <h4 className="font-heading text-sm font-bold text-[#1B2420] mt-1.5 leading-snug">
+        <h4 className="font-heading text-base font-semibold tracking-tight text-[#1E293B] mt-2 leading-snug">
           {title}
         </h4>
-        <p className="text-xs text-[#4F5E57] mt-0.5 leading-snug">{subtitle}</p>
+        <p className="text-[13px] font-normal text-[#64748B] mt-0.5 leading-snug">{subtitle}</p>
       </div>
 
       <div className="flex items-center gap-1.5 shrink-0">
@@ -72,11 +72,11 @@ const CategoryCardShell: React.FC<CardShellProps> = ({
           <button
             type="button"
             onClick={() => onSelectTab(dimension)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#528BCA] bg-[#DCE8F7]/60 hover:bg-[#DCE8F7] border border-[#528BCA]/25 cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#528BCA] hover:bg-[#4379B5] text-white shadow-2xs cursor-pointer transition-colors whitespace-nowrap"
             title={`Drill into ${badgeText}`}
           >
             <span>Explore</span>
-            <ArrowRight className="w-3 h-3" />
+            <ArrowRight className="w-3.5 h-3.5" />
           </button>
         )}
       </div>
@@ -165,17 +165,17 @@ export const ActivitiesCategoryChart: React.FC<CategoryChartBaseProps> = ({
                 key={item.key}
                 type="button"
                 onClick={() => onSelectItem?.(item)}
-                className={`w-full text-left p-2.5 rounded-2xl border transition-all cursor-pointer ${
+                className={`border-0 w-full text-left p-2.5 rounded-2xl transition-all cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                   isSelected
-                    ? 'bg-[#DDF3ED]/75 border-[#4FA896] ring-1 ring-[#4FA896]/30'
-                    : 'bg-[#F2F5F3]/55 border-transparent hover:bg-[#F2F5F3] hover:border-[#D4DFD9]'
+                    ? 'border-0 bg-[#DDF3ED]/75 ring-1 ring-[#4FA896]/30 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                    : 'border-0 bg-[#F2F5F3]/55 hover:bg-[#F2F5F3] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
                 }`}
               >
                 <div className="flex items-baseline justify-between gap-3 mb-1.5">
                   <span className="text-xs font-semibold text-[#1B2420] leading-snug break-words">
                     {item.label}
                   </span>
-                  <span className="text-xs font-mono font-semibold text-[#1B2420] shrink-0 whitespace-nowrap">
+                  <span className="text-xs tabular-nums font-semibold text-[#1B2420] shrink-0 whitespace-nowrap">
                     {item.count}{' '}
                     <span className="text-[#4F5E57] font-normal">({item.validPct}% stated)</span>
                   </span>
@@ -236,7 +236,7 @@ export const DemographicsCategoryChart: React.FC<CategoryChartBaseProps> = ({
                 key={m}
                 type="button"
                 onClick={() => setSubMode(m)}
-                className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold cursor-pointer transition-colors ${
+                className={`px-2 py-0.5 rounded-full text-[11px] tabular-nums font-semibold cursor-pointer transition-colors ${
                   subMode === m ? 'bg-[#528BCA] text-white' : 'text-[#4F5E57] hover:text-[#1B2420]'
                 }`}
               >
@@ -258,10 +258,10 @@ export const DemographicsCategoryChart: React.FC<CategoryChartBaseProps> = ({
               key={item.key}
               type="button"
               onClick={() => onSelectItem?.(item)}
-              className={`w-full text-left p-2.5 rounded-2xl border transition-all cursor-pointer ${
+              className={`border-0 w-full text-left p-2.5 rounded-2xl transition-all cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                 isSelected
-                  ? 'bg-[#DCE8F7]/75 border-[#528BCA] ring-1 ring-[#528BCA]/30'
-                  : 'bg-[#F2F5F3]/55 border-transparent hover:bg-[#F2F5F3] hover:border-[#D4DFD9]'
+                  ? 'border-0 bg-[#DCE8F7]/75 ring-1 ring-[#528BCA]/30 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                  : 'border-0 bg-[#F2F5F3]/55 hover:bg-[#F2F5F3] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
               }`}
             >
               <div className="flex items-baseline justify-between gap-3 mb-1.5">
@@ -272,7 +272,7 @@ export const DemographicsCategoryChart: React.FC<CategoryChartBaseProps> = ({
                 >
                   {item.label}
                 </span>
-                <span className="text-xs font-mono font-semibold text-[#1B2420] shrink-0 whitespace-nowrap">
+                <span className="text-xs tabular-nums font-semibold text-[#1B2420] shrink-0 whitespace-nowrap">
                   {item.count}{' '}
                   <span className="text-[#4F5E57] font-normal">
                     {isNull ? `(${item.totalPct}% of N)` : `(${item.validPct}% stated)`}
@@ -365,7 +365,7 @@ export const KnowledgeCategoryChart: React.FC<CategoryChartBaseProps> = ({
       onSelectTab={onSelectTab}
     >
       {/* 100% Stacked Horizontal Bar */}
-      <div className="w-full h-9 rounded-2xl overflow-hidden flex border border-[#D4DFD9] bg-[#E2E6E4]">
+      <div className="w-full h-9 rounded-2xl overflow-hidden flex border-0 bg-[#E2E6E4]">
         {nonZeroSegments.map((seg) => (
           <button
             key={seg.key}
@@ -373,7 +373,7 @@ export const KnowledgeCategoryChart: React.FC<CategoryChartBaseProps> = ({
             onClick={() => seg.item && onSelectItem?.(seg.item)}
             style={{ width: `${Math.max(seg.totalPct, 6)}%`, backgroundColor: seg.color, color: seg.textColor }}
             title={`${seg.label}: ${seg.count} (${seg.isNull ? `${seg.totalPct}% of N` : `${seg.validPct}% stated · ${seg.totalPct}% of N`})`}
-            className="h-full flex items-center justify-center text-[11px] font-mono font-bold transition-opacity hover:opacity-90 cursor-pointer px-1 truncate"
+            className="h-full flex items-center justify-center text-[11px] tabular-nums font-bold transition-opacity hover:opacity-90 cursor-pointer px-1 truncate"
           >
             {seg.totalPct >= 14 ? `${seg.totalPct}%` : ''}
           </button>
@@ -390,12 +390,12 @@ export const KnowledgeCategoryChart: React.FC<CategoryChartBaseProps> = ({
               type="button"
               disabled={!seg.item}
               onClick={() => seg.item && onSelectItem?.(seg.item)}
-              className={`text-left p-2.5 rounded-2xl border transition-all ${
+              className={`border-0 text-left p-2.5 rounded-2xl transition-all shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                 seg.item ? 'cursor-pointer' : 'cursor-default opacity-75'
               } ${
                 isSelected
-                  ? 'bg-[#DCE8F7]/75 border-[#528BCA] ring-1 ring-[#528BCA]/30'
-                  : 'bg-[#F2F5F3]/65 border-[#E0E7E3] hover:bg-[#F2F5F3]'
+                  ? 'border-0 bg-[#DCE8F7]/75 ring-1 ring-[#528BCA]/30 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                  : 'border-0 bg-[#F2F5F3]/65 hover:bg-[#F2F5F3] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
               }`}
             >
               <div className="flex items-center gap-1.5">
@@ -410,7 +410,7 @@ export const KnowledgeCategoryChart: React.FC<CategoryChartBaseProps> = ({
               <div className="mt-1 font-heading text-base font-bold text-[#1B2420]">
                 {seg.count}
               </div>
-              <div className="text-[10px] font-mono text-[#4F5E57] leading-tight mt-0.5">
+              <div className="text-[10px] tabular-nums text-[#4F5E57] leading-tight mt-0.5">
                 {seg.isNull ? `${seg.totalPct}% of N` : `${seg.validPct}% stated · ${seg.totalPct}% N`}
               </div>
             </button>
@@ -476,7 +476,7 @@ export const ObjectsCategoryChart: React.FC<CategoryChartBaseProps> = ({
                 <span className="w-2 h-2 rounded-full bg-[#4FA896] shrink-0" />
                 <h5 className="text-xs font-bold text-[#1B2420]">Products Purchased [PP]</h5>
               </div>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-[#DDF3ED] text-[#1C5B4E] border border-[#96D6C7]">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] tabular-nums font-semibold bg-[#DDF3ED] text-[#1C5B4E] border border-[#96D6C7]">
                 {ppGroup?.statedCount ?? 0}/{totalRecords} stated
               </span>
             </div>
@@ -492,17 +492,17 @@ export const ObjectsCategoryChart: React.FC<CategoryChartBaseProps> = ({
                     key={item.key}
                     type="button"
                     onClick={() => onSelectItem?.(item)}
-                    className={`w-full text-left p-2.5 rounded-2xl border transition-all cursor-pointer ${
+                    className={`border-0 w-full text-left p-2.5 rounded-2xl transition-all cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                       isSelected
-                        ? 'bg-[#DDF3ED]/75 border-[#4FA896] ring-1 ring-[#4FA896]/30'
-                        : 'bg-[#F2F5F3]/55 border-transparent hover:bg-[#F2F5F3] hover:border-[#D4DFD9]'
+                        ? 'border-0 bg-[#DDF3ED]/75 ring-1 ring-[#4FA896]/30 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                        : 'border-0 bg-[#F2F5F3]/55 hover:bg-[#F2F5F3] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
                     }`}
                   >
                     <div className="flex items-baseline justify-between gap-3 mb-1.5">
                       <span className="text-xs font-semibold text-[#1B2420] leading-snug break-words">
                         {item.label}
                       </span>
-                      <span className="text-xs font-mono font-semibold text-[#1B2420] shrink-0 whitespace-nowrap">
+                      <span className="text-xs tabular-nums font-semibold text-[#1B2420] shrink-0 whitespace-nowrap">
                         {item.count}{' '}
                         <span className="text-[#4F5E57] font-normal">· {item.validPct}%</span>
                       </span>
@@ -533,7 +533,7 @@ export const ObjectsCategoryChart: React.FC<CategoryChartBaseProps> = ({
                 <span className="w-2 h-2 rounded-full bg-[#E5B822] shrink-0" />
                 <h5 className="text-xs font-bold text-[#1B2420]">Brand Preferences [PP1]</h5>
               </div>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-[#FDF3C7] text-[#735907] border border-[#F7D147]">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] tabular-nums font-semibold bg-[#FDF3C7] text-[#735907] border border-[#F7D147]">
                 {pp1Group?.statedCount ?? 0}/{totalRecords} stated
               </span>
             </div>
@@ -549,17 +549,17 @@ export const ObjectsCategoryChart: React.FC<CategoryChartBaseProps> = ({
                     key={item.key}
                     type="button"
                     onClick={() => onSelectItem?.(item)}
-                    className={`w-full text-left p-2.5 rounded-2xl border transition-all cursor-pointer ${
+                    className={`border-0 w-full text-left p-2.5 rounded-2xl transition-all cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                       isSelected
-                        ? 'bg-[#FDF3C7]/80 border-[#E5B822] ring-1 ring-[#E5B822]/30'
-                        : 'bg-[#F2F5F3]/55 border-transparent hover:bg-[#F2F5F3] hover:border-[#D4DFD9]'
+                        ? 'border-0 bg-[#FDF3C7]/80 ring-1 ring-[#E5B822]/30 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                        : 'border-0 bg-[#F2F5F3]/55 hover:bg-[#F2F5F3] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
                     }`}
                   >
                     <div className="flex items-baseline justify-between gap-3 mb-1.5">
                       <span className="text-xs font-semibold text-[#1B2420] leading-snug break-words">
                         {item.label}
                       </span>
-                      <span className="text-xs font-mono font-semibold text-[#1B2420] shrink-0 whitespace-nowrap">
+                      <span className="text-xs tabular-nums font-semibold text-[#1B2420] shrink-0 whitespace-nowrap">
                         {item.count}{' '}
                         <span className="text-[#4F5E57] font-normal">
                           · {item.validPct}% stated
@@ -657,7 +657,7 @@ export const TimingCategoryChart: React.FC<CategoryChartBaseProps> = ({
       onSelectTab={onSelectTab}
     >
       {/* 100% Stacked Horizontal Bar */}
-      <div className="w-full h-9 rounded-2xl overflow-hidden flex border border-[#D4DFD9] bg-[#E2E6E4]">
+      <div className="w-full h-9 rounded-2xl overflow-hidden flex border-0 bg-[#E2E6E4]">
         {segments.map((seg) => (
           <button
             key={seg.key}
@@ -665,7 +665,7 @@ export const TimingCategoryChart: React.FC<CategoryChartBaseProps> = ({
             onClick={() => seg.item && onSelectItem?.(seg.item)}
             style={{ width: `${Math.max(seg.totalPct, 6)}%`, backgroundColor: seg.color, color: seg.textColor }}
             title={`${seg.label}: ${seg.count} (${seg.isNull ? `${seg.totalPct}% of N` : `${seg.validPct}% stated`})`}
-            className="h-full flex items-center justify-center text-[11px] font-mono font-bold transition-opacity hover:opacity-90 cursor-pointer px-1 truncate"
+            className="h-full flex items-center justify-center text-[11px] tabular-nums font-bold transition-opacity hover:opacity-90 cursor-pointer px-1 truncate"
           >
             {seg.totalPct >= 14 ? `${seg.totalPct}%` : ''}
           </button>
@@ -682,12 +682,12 @@ export const TimingCategoryChart: React.FC<CategoryChartBaseProps> = ({
               type="button"
               disabled={!seg.item}
               onClick={() => seg.item && onSelectItem?.(seg.item)}
-              className={`text-left p-2.5 rounded-2xl border transition-all flex items-center justify-between gap-2 ${
+              className={`border-0 text-left p-2.5 rounded-2xl transition-all flex items-center justify-between gap-2 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                 seg.item ? 'cursor-pointer' : 'cursor-default opacity-75'
               } ${
                 isSelected
-                  ? 'bg-[#DCE8F7]/75 border-[#528BCA] ring-1 ring-[#528BCA]/30'
-                  : 'bg-[#F2F5F3]/65 border-[#E0E7E3] hover:bg-[#F2F5F3]'
+                  ? 'border-0 bg-[#DCE8F7]/75 ring-1 ring-[#528BCA]/30 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                  : 'border-0 bg-[#F2F5F3]/65 hover:bg-[#F2F5F3] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
@@ -703,7 +703,7 @@ export const TimingCategoryChart: React.FC<CategoryChartBaseProps> = ({
                   {seg.label}
                 </span>
               </div>
-              <span className="text-xs font-mono font-semibold text-[#1B2420] shrink-0 whitespace-nowrap">
+              <span className="text-xs tabular-nums font-semibold text-[#1B2420] shrink-0 whitespace-nowrap">
                 {seg.count}{' '}
                 <span className="text-[#4F5E57] font-normal">
                   ({seg.isNull ? `${seg.totalPct}% N` : `${seg.validPct}%`})
@@ -748,7 +748,7 @@ export const MetadataVenuesCategoryChart: React.FC<
           <button
             type="button"
             onClick={onOpenMap}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#1C5B4E] bg-[#DDF3ED] hover:bg-[#C6EBE0] border border-[#96D6C7] cursor-pointer transition-colors"
+            className="border-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#1C5B4E] bg-[#DDF3ED] hover:bg-[#C6EBE0] cursor-pointer transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
           >
             <MapPin className="w-3 h-3" />
             <span>Map</span>
@@ -766,17 +766,17 @@ export const MetadataVenuesCategoryChart: React.FC<
               key={item.key}
               type="button"
               onClick={() => onSelectItem?.(item)}
-              className={`w-full text-left p-2.5 rounded-2xl border transition-all cursor-pointer ${
+              className={`border-0 w-full text-left p-2.5 rounded-2xl transition-all cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                 isSelected
-                  ? 'bg-[#DDF3ED]/75 border-[#4FA896] ring-1 ring-[#4FA896]/30'
-                  : 'bg-[#F2F5F3]/55 border-transparent hover:bg-[#F2F5F3] hover:border-[#D4DFD9]'
+                  ? 'border-0 bg-[#DDF3ED]/75 ring-1 ring-[#4FA896]/30 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                  : 'border-0 bg-[#F2F5F3]/55 hover:bg-[#F2F5F3] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
               }`}
             >
               <div className="flex items-baseline justify-between gap-3 mb-1.5">
                 <span className="text-xs font-semibold text-[#1B2420] leading-snug break-words">
                   {item.label}
                 </span>
-                <span className="text-xs font-mono font-semibold text-[#1B2420] shrink-0 whitespace-nowrap">
+                <span className="text-xs tabular-nums font-semibold text-[#1B2420] shrink-0 whitespace-nowrap">
                   {item.count}{' '}
                   <span className="text-[#4F5E57] font-normal">({item.validPct}% share)</span>
                 </span>
@@ -846,7 +846,7 @@ export const AdkotmCategoryChartsGrid: React.FC<AdkotmCategoryChartsGridProps> =
 
   if (resolved.total === 0) {
     return (
-      <div className="bg-[#F2F5F3] rounded-3xl border border-dashed border-[#D4DFD9] p-6 text-center text-xs text-[#4F5E57]">
+      <div className="border-0 bg-[#F2F5F3] dark:bg-[#222926] rounded-3xl shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-6 text-center text-xs text-[#4F5E57]">
         No verified coded interviews match the active filters.
       </div>
     );

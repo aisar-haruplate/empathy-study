@@ -143,16 +143,16 @@ export const ExpandedTranscriptModal: React.FC<ExpandedTranscriptModalProps> = (
               return (
                 <div
                   key={idx}
-                  className={`p-4 rounded-2xl border transition-all ${
+                  className={`p-4 rounded-2xl border-0 shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] transition-all ${
                     !matchesSearch ? 'opacity-30' : ''
                   } ${
                     isInterviewer
-                      ? 'bg-[#F7F5F0] border-[#EAE6DF]'
+                      ? 'bg-[#F2F5F3] dark:bg-[#222926]'
                       : isChild
-                      ? 'bg-[#F2FBF8] border-[#96D6C7]'
+                      ? 'bg-[#F2FBF8]'
                       : isDoctor
-                      ? 'bg-[#F2F7FC] border-[#528BCA]/40'
-                      : 'bg-white border-[#EAE6DF]'
+                      ? 'bg-[#F2F7FC]'
+                      : 'bg-white dark:bg-[#1A201D]'
                   }`}
                 >
                   <div className="flex items-center gap-2 mb-1.5 font-semibold">

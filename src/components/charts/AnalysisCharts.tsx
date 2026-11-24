@@ -163,7 +163,7 @@ export const AnalysisChart: React.FC<AnalysisChartProps> = ({
   });
 
   return (
-    <div className="bg-white rounded-3xl border border-[#EAE6DF] p-5 shadow-studio hover:-translate-y-0.5 transition-all flex flex-col justify-between">
+    <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl p-5 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] hover:-translate-y-0.5 transition-all flex flex-col justify-between">
       {/* Header */}
       <div>
         <div className="flex items-start justify-between gap-3">
@@ -217,7 +217,7 @@ export const AnalysisChart: React.FC<AnalysisChartProps> = ({
                 type="button"
                 onClick={() => setIsExportMenuOpen(!isExportMenuOpen)}
                 title="Export this Chart as PNG, SVG, or copy to clipboard"
-                className="px-3 py-1.5 rounded-full border border-[#EAE6DF] bg-[#F7F5F0] hover:bg-[#EAE6DF]/60 text-[#292524] cursor-pointer transition-all flex items-center gap-1.5 text-[13px] font-semibold"
+                className="border-0 px-3 py-1.5 rounded-full bg-[#F7F5F0] hover:bg-[#EAE6DF]/60 text-[#292524] cursor-pointer transition-all flex items-center gap-1.5 text-[13px] font-semibold shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
               >
                 <Download className="w-3.5 h-3.5 text-[#57534E]" />
                 <span className="hidden sm:inline">Export</span>
@@ -229,12 +229,12 @@ export const AnalysisChart: React.FC<AnalysisChartProps> = ({
                     className="fixed inset-0 z-20"
                     onClick={() => setIsExportMenuOpen(false)}
                   />
-                  <div className="absolute right-0 top-full mt-1.5 w-52 bg-white rounded-2xl shadow-studio border border-[#EAE6DF] p-1.5 z-30 space-y-1">
+                  <div className="absolute right-0 top-full mt-1.5 w-52 border-0 bg-white dark:bg-[#1A201D] rounded-2xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] p-1.5 z-30 space-y-1">
                     <button
                       type="button"
                       disabled={isExporting}
                       onClick={handleExportPng}
-                      className="w-full text-left px-3 py-2 rounded-xl text-[13px] font-semibold hover:bg-[#FEFBEB] text-[#292524] flex items-center gap-2 cursor-pointer transition-colors"
+                      className="w-full text-left px-3 py-2 rounded-full text-[13px] font-semibold hover:bg-[#FEFBEB] text-[#292524] flex items-center gap-2 cursor-pointer transition-colors"
                     >
                       <ImageIcon className="w-4 h-4 text-[#D4AD1F]" />
                       <span>{isExporting ? 'Exporting...' : 'Export PNG Image'}</span>
@@ -242,7 +242,7 @@ export const AnalysisChart: React.FC<AnalysisChartProps> = ({
                     <button
                       type="button"
                       onClick={handleExportSvg}
-                      className="w-full text-left px-3 py-2 rounded-xl text-[13px] font-semibold hover:bg-[#F2F7FC] text-[#292524] flex items-center gap-2 cursor-pointer transition-colors"
+                      className="w-full text-left px-3 py-2 rounded-full text-[13px] font-semibold hover:bg-[#F2F7FC] text-[#292524] flex items-center gap-2 cursor-pointer transition-colors"
                     >
                       <FileDown className="w-4 h-4 text-[#528BCA]" />
                       <span>Export Vector (SVG)</span>
@@ -250,7 +250,7 @@ export const AnalysisChart: React.FC<AnalysisChartProps> = ({
                     <button
                       type="button"
                       onClick={handleCopyClipboard}
-                      className="w-full text-left px-3 py-2 rounded-xl text-[13px] font-semibold hover:bg-[#F2FBF8] text-[#292524] flex items-center gap-2 cursor-pointer transition-colors border-t border-[#EAE6DF] pt-2"
+                      className="border-0 w-full text-left px-3 py-2 rounded-full text-[13px] font-semibold hover:bg-[#F2FBF8] text-[#292524] flex items-center gap-2 cursor-pointer transition-colors border-t pt-2 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                     >
                       {copyFeedback ? (
                         <>

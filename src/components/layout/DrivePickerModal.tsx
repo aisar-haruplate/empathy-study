@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   HardDrive,
   Users,
@@ -461,20 +462,28 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
 
   const isShowingSharedDrivesIndex = rootType === 'shared_drives' && !selectedSharedDrive;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-[#292524]/45 backdrop-blur-xs">
-      <div className="bg-[#FFFFFF] rounded-3xl shadow-studio border border-[#EAE6DF] w-full max-w-3xl h-[88vh] max-h-[600px] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+  const modalContent = (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-[#2B3440]/20 backdrop-blur-sm"
+      onClick={() => {
+        if (!isBatchFetching) onClose();
+      }}
+    >
+      <div
+        className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] w-full max-w-3xl h-[88vh] max-h-[640px] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Top Header */}
-        <div className="px-6 py-3.5 border-b border-[#EAE6DF] flex items-center justify-between bg-[#F7F5F0] shrink-0">
+        <div className="px-6 py-3.5 border-b border-[#E2E6E4] flex items-center justify-between bg-[#F2F5F3] shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-2xl bg-[#528BCA] text-white flex items-center justify-center shadow-2xs shrink-0">
               <HardDrive className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-heading text-lg font-bold text-[#292524] tracking-[-0.02em] flex items-center gap-2 truncate">
+              <h3 className="font-heading text-lg font-bold text-[#1C1B1F] tracking-[-0.02em] flex items-center gap-2 truncate">
                 <span>Google Drive &amp; Shared Drives</span>
               </h3>
-              <p className="text-base leading-[1.65] text-[#57534E] truncate">
+              <p className="text-xs sm:text-sm text-[#4F5E57] truncate mt-0.5">
                 Browse My Drive, Shared Drives, or Shared with Me to select and transcribe interview recordings
               </p>
             </div>
@@ -486,7 +495,7 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                 type="button"
                 onClick={handleConfirmImport}
                 disabled={isBatchFetching}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] font-bold rounded-full bg-[#528BCA] hover:bg-[#3A71B0] text-white shadow-2xs transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 tabular-nums"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full bg-[#528BCA] hover:bg-[#3F78B5] text-white shadow-2xs transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 tabular-nums"
               >
                 {isBatchFetching ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -506,7 +515,7 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
               onClick={onClose}
               disabled={isBatchFetching}
               aria-label="Close Google Drive picker"
-              className="p-2 text-[#78716C] hover:text-[#292524] rounded-full hover:bg-[#EAE6DF]/60 transition-colors cursor-pointer disabled:opacity-40"
+              className="p-2 text-[#4F5E57] hover:text-[#1C1B1F] rounded-full hover:bg-[#E7ECE9] transition-colors cursor-pointer disabled:opacity-40"
             >
               <X className="w-4 h-4" />
             </button>
@@ -578,14 +587,14 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
         ) : (
           <>
             {/* Drive Source Tabs: My Drive vs Shared Drives vs Shared With Me */}
-            <div className="px-5 pt-3 pb-2.5 bg-[#FDFCF8] border-b border-[#EAE6DF] flex items-center gap-2 overflow-x-auto">
+            <div className="px-5 pt-3 pb-2.5 bg-[#FDFCF8] border-b border-[#E2E6E4] flex items-center gap-2 overflow-x-auto no-scrollbar">
               <button
                 type="button"
                 onClick={() => handleSwitchRoot('my_drive')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full font-heading text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full font-heading text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   rootType === 'my_drive'
-                    ? 'bg-[#292524] text-white shadow-2xs'
-                    : 'bg-[#FFFFFF] text-[#57534E] hover:text-[#292524] border border-[#EAE6DF]'
+                    ? 'bg-[#528BCA] text-white shadow-2xs'
+                    : 'border-0 bg-[#F2F5F3] text-[#4F5E57] hover:text-[#1C1B1F] hover:bg-[#EEF4FB] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
                 }`}
               >
                 <HardDrive className="w-3.5 h-3.5" />
@@ -595,20 +604,20 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleSwitchRoot('shared_drives')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full font-heading text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full font-heading text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   rootType === 'shared_drives'
                     ? 'bg-[#528BCA] text-white shadow-2xs'
-                    : 'bg-[#FFFFFF] text-[#57534E] hover:text-[#292524] border border-[#EAE6DF]'
+                    : 'border-0 bg-[#F2F5F3] text-[#4F5E57] hover:text-[#1C1B1F] hover:bg-[#EEF4FB] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
                 }`}
               >
                 <Building2 className="w-3.5 h-3.5" />
                 <span>Shared Drives</span>
                 {sharedDrives.length > 0 && (
                   <span
-                    className={`px-1.5 py-0.5 rounded-full text-[13px] font-bold tabular-nums ${
+                    className={`px-1.5 py-0.2 rounded-full text-[11px] font-bold tabular-nums ${
                       rootType === 'shared_drives'
                         ? 'bg-white/25 text-white'
-                        : 'bg-[#F7F5F0] text-[#57534E]'
+                        : 'bg-[#FDFCF8] text-[#4F5E57] border border-[#E2E6E4]'
                     }`}
                   >
                     {sharedDrives.length}
@@ -619,10 +628,10 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleSwitchRoot('shared_with_me')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full font-heading text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full font-heading text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   rootType === 'shared_with_me'
-                    ? 'bg-[#7C8CE0] text-white shadow-2xs'
-                    : 'bg-[#FFFFFF] text-[#57534E] hover:text-[#292524] border border-[#EAE6DF]'
+                    ? 'bg-[#528BCA] text-white shadow-2xs'
+                    : 'border-0 bg-[#F2F5F3] text-[#4F5E57] hover:text-[#1C1B1F] hover:bg-[#EEF4FB] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
@@ -631,15 +640,15 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
             </div>
 
             {/* Breadcrumbs & Search */}
-            <div className="px-5 py-2 border-b border-[#EAE6DF] bg-[#FFFFFF] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="px-5 py-2 border-b border-[#E2E6E4] bg-[#FDFCF8] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               {/* Folder Breadcrumbs */}
-              <div className="flex items-center gap-1.5 overflow-x-auto text-[13px] py-1">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs py-1">
                 {breadcrumbs.length > 1 && (
                   <button
                     type="button"
                     onClick={handleGoBack}
                     title="Go up one folder"
-                    className="p-1.5 text-[#57534E] hover:text-[#292524] rounded-full hover:bg-[#F7F5F0] cursor-pointer mr-1"
+                    className="p-1.5 text-[#4F5E57] hover:text-[#1C1B1F] rounded-full hover:bg-[#F2F5F3] cursor-pointer mr-1"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
                   </button>
@@ -649,30 +658,30 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                   const isLast = idx === breadcrumbs.length - 1;
                   return (
                     <React.Fragment key={crumb.id + idx}>
-                      {idx > 0 && <ChevronRight className="w-3 h-3 text-[#78716C] shrink-0" />}
+                      {idx > 0 && <ChevronRight className="w-3 h-3 text-[#8A9490] shrink-0" />}
                       <button
                         type="button"
                         onClick={() => handleBreadcrumbClick(idx)}
-                        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
                           isLast
-                            ? 'bg-[#F2F7FC] text-[#234B78] font-bold border border-[#528BCA]/40'
-                            : 'text-[#57534E] hover:text-[#292524] hover:bg-[#F7F5F0]'
+                            ? 'border-0 bg-[#EEF4FB] text-[#234B78] font-semibold shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                            : 'text-[#4F5E57] hover:text-[#1C1B1F] hover:bg-[#F2F5F3]'
                         }`}
                       >
                         {idx === 0 ? (
                           rootType === 'shared_drives' ? (
                             <Building2 className="w-3.5 h-3.5 text-[#528BCA]" />
                           ) : rootType === 'shared_with_me' ? (
-                            <Users className="w-3.5 h-3.5 text-[#7C8CE0]" />
+                            <Users className="w-3.5 h-3.5 text-[#528BCA]" />
                           ) : (
                             <HardDrive className="w-3.5 h-3.5 text-[#528BCA]" />
                           )
                         ) : crumb.isSharedDriveRoot ? (
                           <Building2 className="w-3.5 h-3.5 text-[#528BCA]" />
                         ) : (
-                          <Folder className="w-3.5 h-3.5 text-[#D4AD1F]" />
+                          <Folder className="w-3.5 h-3.5 text-[#E5B822]" />
                         )}
-                        <span>{crumb.name}</span>
+                        <span className="font-sans">{crumb.name}</span>
                       </button>
                     </React.Fragment>
                   );
@@ -683,13 +692,13 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
               {!isShowingSharedDrivesIndex && (
                 <div className="flex items-center gap-1.5">
                   <form onSubmit={handleSearchSubmit} className="relative flex-1 sm:w-52">
-                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#78716C]" />
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#8A9490]" />
                     <input
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search files..."
-                      className="w-full pl-8 pr-3 py-1.5 text-[13px] rounded-full border border-[#EAE6DF] bg-[#FFFFFF] text-[#292524] focus:outline-none focus:ring-2 focus:ring-[#528BCA]/20 focus:border-[#528BCA]"
+                      className="w-full pl-8 pr-3 py-1.5 text-xs rounded-full border border-[#E2E6E4] bg-[#F2F5F3]/70 focus:bg-[#FFFFFF] text-[#1C1B1F] focus:outline-none focus:ring-2 focus:ring-[#528BCA]/25 focus:border-[#528BCA]"
                     />
                   </form>
                   <button
@@ -697,7 +706,7 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                     onClick={() => loadContents(currentFolderId)}
                     disabled={isLoading}
                     title="Refresh folder"
-                    className="p-1.5 text-[#57534E] hover:text-[#292524] rounded-full hover:bg-[#F7F5F0] cursor-pointer transition-colors"
+                    className="p-1.5 text-[#4F5E57] hover:text-[#528BCA] rounded-full hover:bg-[#EEF4FB] cursor-pointer transition-colors"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
                   </button>
@@ -707,28 +716,28 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
 
             {/* Quick Multi-Select Toolbar (When viewing files inside a folder) */}
             {!isShowingSharedDrivesIndex && (
-              <div className="px-5 py-2.5 border-b border-[#EAE6DF] bg-[#F7F5F0]/70 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+              <div className="px-5 py-2.5 border-b border-[#E2E6E4] bg-[#F2F5F3]/80 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 flex-wrap">
                   {/* "Select All Folders" button when folders exist in this directory */}
                   {folders.length > 0 && (
                     <button
                       type="button"
                       onClick={handleSelectAllFolders}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                      className={`border-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                         areAllFoldersSelected
-                          ? 'bg-[#292524] text-white'
-                          : 'bg-[#FEFBEB] text-[#6B5306] border border-[#F7D147] hover:bg-[#F7D147]/25'
+                          ? 'border-0 bg-[#528BCA] text-white shadow-2xs'
+                          : 'border-0 bg-[#FDFCF8] text-[#1C1B1F] hover:bg-[#FDF3C7]/60 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
                       }`}
                     >
-                      <Folder className={`w-3.5 h-3.5 ${areAllFoldersSelected ? 'text-[#F7D147]' : 'text-[#6B5306]'}`} />
+                      <Folder className={`w-3.5 h-3.5 ${areAllFoldersSelected ? 'text-white' : 'text-[#E5B822]'}`} />
                       <span>
                         {areAllFoldersSelected ? 'Deselect Folders' : 'Select All Folders'}
                       </span>
                       <span
-                        className={`px-1.5 py-0.5 rounded-full text-[13px] font-bold tabular-nums ${
+                        className={`px-1.5 py-0.2 rounded-full text-[11px] font-bold tabular-nums ${
                           areAllFoldersSelected
-                            ? 'bg-white/20 text-white'
-                            : 'bg-[#F7D147]/35 text-[#292524]'
+                            ? 'bg-white/25 text-white'
+                            : 'bg-[#FDF3C7] text-[#735907]'
                         }`}
                       >
                         {folders.length}
@@ -742,21 +751,21 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                       type="button"
                       onClick={handleSelectAllMp3}
                       disabled={mp3Files.length === 0}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                      className={`border-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                         areAllMp3sSelected
-                          ? 'bg-[#292524] text-white'
-                          : 'bg-[#FEFBEB] text-[#6B5306] border border-[#F7D147] hover:bg-[#F7D147]/25'
-                      } disabled:opacity-40 disabled:cursor-not-allowed`}
+                          ? 'border-0 bg-[#4FA896] text-white shadow-2xs'
+                          : 'border-0 bg-[#FDFCF8] text-[#1C1B1F] hover:bg-[#DDF3ED]/70 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                      } disabled:opacity-45 disabled:cursor-not-allowed`}
                     >
-                      <Music className={`w-3.5 h-3.5 ${areAllMp3sSelected ? 'text-[#F7D147]' : 'text-[#6B5306]'}`} />
+                      <Music className={`w-3.5 h-3.5 ${areAllMp3sSelected ? 'text-white' : 'text-[#4FA896]'}`} />
                       <span>
                         {areAllMp3sSelected ? 'Deselect All MP3s' : 'Select All by MP3'}
                       </span>
                       <span
-                        className={`px-1.5 py-0.5 rounded-full text-[13px] font-bold tabular-nums ${
+                        className={`px-1.5 py-0.2 rounded-full text-[11px] font-bold tabular-nums ${
                           areAllMp3sSelected
-                            ? 'bg-white/20 text-white'
-                            : 'bg-[#F7D147]/35 text-[#292524]'
+                            ? 'bg-white/25 text-white'
+                            : 'bg-[#DDF3ED] text-[#1E4D42]'
                         }`}
                       >
                         {mp3Files.length}
@@ -769,9 +778,9 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                       type="button"
                       onClick={handleSelectAllCurrent}
                       disabled={filteredFiles.length === 0}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[13px] font-semibold bg-[#FFFFFF] border border-[#EAE6DF] text-[#57534E] hover:bg-[#F7F5F0] hover:text-[#292524] cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
+                      className="border-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#FDFCF8] text-[#234B78] hover:bg-[#EEF4FB] cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0 transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                     >
-                      <CheckSquare className="w-3.5 h-3.5 text-[#78716C]" />
+                      <CheckSquare className="w-3.5 h-3.5 text-[#528BCA]" />
                       Select All Files
                     </button>
                   )}
@@ -780,7 +789,7 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                     <button
                       type="button"
                       onClick={handleClearAllSelections}
-                      className="text-[#57534E] hover:text-[#292524] text-[13px] underline cursor-pointer tabular-nums"
+                      className="text-[#4F5E57] hover:text-[#1C1B1F] text-xs underline cursor-pointer tabular-nums"
                     >
                       Clear ({selectedFolderIds.size > 0 ? `${selectedFolderIds.size} folders, ` : ''}{selectedFileIds.size} files)
                     </button>
@@ -792,7 +801,7 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                       type="button"
                       onClick={handleConfirmImport}
                       disabled={isBatchFetching}
-                      className="ml-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-heading text-[13px] font-bold bg-[#528BCA] hover:bg-[#3A71B0] text-white shadow-2xs cursor-pointer transition-all disabled:opacity-50 whitespace-nowrap shrink-0 tabular-nums"
+                      className="ml-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-heading text-xs font-semibold bg-[#528BCA] hover:bg-[#3F78B5] text-white shadow-2xs cursor-pointer transition-all disabled:opacity-50 whitespace-nowrap shrink-0 tabular-nums"
                     >
                       {isBatchFetching ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -809,14 +818,14 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                 </div>
 
                 {/* Filter tabs */}
-                <div className="flex items-center gap-1 bg-[#EAE6DF]/70 p-0.5 rounded-full text-[13px]">
+                <div className="flex items-center gap-1 bg-[#FDFCF8] border border-[#E2E6E4] p-0.5 rounded-full text-xs">
                   <button
                     type="button"
                     onClick={() => setFilterType('all')}
                     className={`px-2.5 py-0.5 rounded-full font-medium cursor-pointer tabular-nums transition-all ${
                       filterType === 'all'
-                        ? 'bg-[#292524] text-white shadow-2xs font-semibold'
-                        : 'text-[#57534E] hover:text-[#292524]'
+                        ? 'bg-[#528BCA] text-white shadow-2xs font-semibold'
+                        : 'text-[#4F5E57] hover:text-[#1C1B1F] hover:bg-[#F2F5F3]'
                     }`}
                   >
                     All ({files.length})
@@ -826,8 +835,8 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                     onClick={() => setFilterType('audio')}
                     className={`px-2.5 py-0.5 rounded-full font-medium cursor-pointer tabular-nums transition-all ${
                       filterType === 'audio'
-                        ? 'bg-[#292524] text-white shadow-2xs font-semibold'
-                        : 'text-[#57534E] hover:text-[#292524]'
+                        ? 'bg-[#528BCA] text-white shadow-2xs font-semibold'
+                        : 'text-[#4F5E57] hover:text-[#1C1B1F] hover:bg-[#F2F5F3]'
                     }`}
                   >
                     MP3 ({mp3Files.length})
@@ -837,8 +846,8 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                     onClick={() => setFilterType('doc')}
                     className={`px-2.5 py-0.5 rounded-full font-medium cursor-pointer transition-all ${
                       filterType === 'doc'
-                        ? 'bg-[#292524] text-white shadow-2xs font-semibold'
-                        : 'text-[#57534E] hover:text-[#292524]'
+                        ? 'bg-[#528BCA] text-white shadow-2xs font-semibold'
+                        : 'text-[#4F5E57] hover:text-[#1C1B1F] hover:bg-[#F2F5F3]'
                     }`}
                   >
                     Docs
@@ -859,7 +868,7 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                 'https://console.cloud.google.com/apis/library/drive.googleapis.com';
 
               return (
-                <div className="m-4 p-4 rounded-2xl bg-[#FDF4F3] border border-[#D97A75]/45 text-[#7A3A36] text-base leading-[1.65] flex items-start gap-2.5">
+                <div className="m-4 p-4 rounded-2xl border-0 bg-[#FDF4F3] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] text-[#7A3A36] text-base leading-[1.65] flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 shrink-0 text-[#D97A75] mt-1" />
                   <div className="flex-1 space-y-2">
                     <div>
@@ -886,7 +895,7 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                         type="button"
                         onClick={() => loadContents(currentFolderId)}
                         disabled={isLoading}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFFFFF] hover:bg-[#FDF4F3] text-[#7A3A36] border border-[#D97A75]/45 font-semibold cursor-pointer transition-colors disabled:opacity-50"
+                        className="border-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFFFFF] hover:bg-[#FDF4F3] text-[#7A3A36] font-semibold cursor-pointer transition-colors disabled:opacity-50 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
                         <span>Retry</span>
@@ -894,7 +903,7 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                       <button
                         type="button"
                         onClick={onConnectGoogle}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFFFFF] hover:bg-[#F7F5F0] text-[#57534E] border border-[#EAE6DF] font-semibold cursor-pointer transition-colors"
+                        className="border-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFFFFF] hover:bg-[#F7F5F0] text-[#57534E] font-semibold cursor-pointer transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                       >
                         <span>Reconnect Google Account</span>
                       </button>
@@ -945,7 +954,7 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                   </div>
 
                   {sharedDrives.length === 0 ? (
-                    <div className="py-12 text-center bg-[#FDFCF8] rounded-2xl border border-dashed border-[#EAE6DF] p-6 space-y-2">
+                    <div className="py-12 text-center border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] rounded-2xl p-6 space-y-2">
                       <Building2 className="w-9 h-9 text-[#528BCA]/60 mx-auto mb-2" />
                       <p className="font-heading text-lg font-bold text-[#292524]">
                         No Shared Drives found for this account
@@ -963,7 +972,7 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                         <div
                           key={drive.id}
                           onClick={() => handleSelectSharedDrive(drive)}
-                          className="p-3 rounded-2xl border border-[#EAE6DF] hover:border-[#528BCA]/50 hover:bg-[#F2F7FC]/60 bg-[#FDFCF8] flex items-center justify-between gap-3 cursor-pointer transition-all group"
+                          className="p-3 rounded-2xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] hover:bg-[#EEF4FB] dark:hover:bg-[#2A332F] flex items-center justify-between gap-3 cursor-pointer transition-all group"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-9 h-9 rounded-xl bg-[#F2F7FC] text-[#528BCA] border border-[#528BCA]/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -1036,8 +1045,8 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                               onClick={(e) => toggleFolderSelect(folder, e)}
                               className={`p-2.5 rounded-2xl border flex items-center justify-between gap-2.5 cursor-pointer transition-all group ${
                                 isSelected
-                                  ? 'bg-[#FEFBEB] border-[#F7D147] ring-1 ring-[#F7D147]/50 shadow-2xs'
-                                  : 'border-[#EAE6DF] hover:border-[#F7D147] hover:bg-[#FEFBEB]/40 bg-[#FDFCF8]'
+                                  ? 'bg-[#EEF4FB] border-[#528BCA] ring-1 ring-[#528BCA]/25 shadow-2xs'
+                                  : 'border-[#E2E6E4] hover:border-[#528BCA]/50 hover:bg-[#F2F5F3]/60 bg-[#FDFCF8]'
                               }`}
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
@@ -1046,28 +1055,28 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                                   onClick={(e) => toggleFolderSelect(folder, e)}
                                   className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-colors ${
                                     isSelected
-                                      ? 'bg-[#292524] text-white'
-                                      : 'border border-[#D6D0C6] bg-[#FFFFFF] group-hover:border-[#D4AD1F]'
+                                      ? 'bg-[#528BCA] text-white'
+                                      : 'border border-[#C9D2CE] bg-[#FFFFFF] group-hover:border-[#528BCA]'
                                   }`}
                                   title={isSelected ? 'Deselect folder' : 'Select folder for batch import'}
                                 >
-                                  {isSelected && <Check className="w-3.5 h-3.5 text-[#F7D147]" />}
+                                  {isSelected && <Check className="w-3.5 h-3.5 text-white" />}
                                 </div>
 
-                                <div className="w-8 h-8 rounded-xl bg-[#FEFBEB] border border-[#F7D147]/50 text-[#6B5306] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                                  <Folder className="w-4 h-4 fill-[#F7D147]/30 text-[#D4AD1F]" />
+                                <div className="w-8 h-8 rounded-xl bg-[#FDF3C7]/80 border border-[#F7D147]/70 text-[#735907] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                                  <Folder className="w-4 h-4 fill-[#F7D147]/35 text-[#E5B822]" />
                                 </div>
 
                                 <div className="min-w-0">
-                                  <span className="text-base font-semibold text-[#292524] truncate block">
+                                  <span className="font-sans text-sm font-semibold text-[#1C1B1F] truncate block">
                                     {folder.name}
                                   </span>
                                   {isSelected ? (
-                                    <span className="text-[13px] font-bold text-[#6B5306] block leading-tight">
+                                    <span className="text-xs font-semibold text-[#1E4D42] block leading-tight">
                                       Ready to import
                                     </span>
                                   ) : (
-                                    <span className="text-[13px] text-[#78716C] block leading-tight">
+                                    <span className="text-xs text-[#5C6B64] block leading-tight">
                                       Click to select
                                     </span>
                                   )}
@@ -1081,11 +1090,11 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                                   e.stopPropagation();
                                   handleNavigateToFolder(folder);
                                 }}
-                                className="inline-flex items-center gap-0.5 px-2.5 py-1 text-[13px] font-semibold text-[#57534E] hover:text-[#292524] hover:bg-[#EAE6DF]/60 rounded-full transition-colors shrink-0"
+                                className="inline-flex items-center gap-0.5 px-2.5 py-1 text-xs font-semibold text-[#528BCA] hover:text-[#234B78] hover:bg-[#DCE8F7]/70 rounded-full transition-colors shrink-0 cursor-pointer"
                                 title={`Open and browse inside ${folder.name}`}
                               >
                                 <span>Open</span>
-                                <ChevronRight className="w-3.5 h-3.5 text-[#78716C]" />
+                                <ChevronRight className="w-3.5 h-3.5 text-[#528BCA]" />
                               </button>
                             </div>
                           );
@@ -1109,7 +1118,7 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                     </div>
 
                     {filteredFiles.length === 0 ? (
-                      <div className="py-10 text-center bg-[#FDFCF8] rounded-2xl border border-dashed border-[#EAE6DF] space-y-1.5">
+                      <div className="py-10 text-center border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] rounded-2xl space-y-1.5">
                         <p className="font-heading text-lg font-bold text-[#292524]">No files match the current view in this folder.</p>
                         <p className="text-base leading-[1.65] text-[#78716C]">
                           Click on a subfolder above or check another folder in this Drive
@@ -1127,8 +1136,8 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                               onClick={() => toggleFileSelect(file.id)}
                               className={`p-3 rounded-2xl border flex items-center justify-between gap-3 cursor-pointer transition-all ${
                                 isSelected
-                                  ? 'bg-[#FEFBEB]/80 border-[#F7D147] ring-1 ring-[#F7D147]/40'
-                                  : 'hover:bg-[#F7F5F0]/60 border-[#EAE6DF]'
+                                  ? 'bg-[#EEF4FB] border-[#528BCA] ring-1 ring-[#528BCA]/25 shadow-2xs'
+                                  : 'bg-[#FDFCF8] hover:bg-[#F2F5F3]/60 border-[#E2E6E4] hover:border-[#528BCA]/45'
                               }`}
                             >
                               <div className="flex items-center gap-3 min-w-0">
@@ -1136,19 +1145,19 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                                 <div
                                   className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-colors ${
                                     isSelected
-                                      ? 'bg-[#292524] text-white'
-                                      : 'border border-[#D6D0C6] bg-[#FFFFFF]'
+                                      ? 'bg-[#528BCA] text-white'
+                                      : 'border border-[#C9D2CE] bg-[#FFFFFF]'
                                   }`}
                                 >
-                                  {isSelected && <Check className="w-3.5 h-3.5 text-[#F7D147]" />}
+                                  {isSelected && <Check className="w-3.5 h-3.5 text-white" />}
                                 </div>
 
                                 {/* Icon */}
                                 <div
                                   className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
                                     isAudio
-                                      ? 'bg-[#FEFBEB] text-[#6B5306] border border-[#F7D147]/50'
-                                      : 'bg-[#F2F7FC] text-[#234B78] border border-[#528BCA]/30'
+                                      ? 'bg-[#E6F5F1] text-[#1E4D42] border border-[#96D6C7]'
+                                      : 'bg-[#EEF4FB] text-[#234B78] border border-[#528BCA]/35'
                                   }`}
                                 >
                                   {isAudio ? (
@@ -1159,15 +1168,15 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                                 </div>
 
                                 <div className="min-w-0">
-                                  <p className="text-base font-semibold text-[#292524] truncate">
+                                  <p className="font-sans text-sm sm:text-[15px] font-semibold text-[#1C1B1F] truncate">
                                     {file.name}
                                   </p>
-                                  <div className="flex items-center gap-2 text-[13px] text-[#78716C] mt-0.5 tabular-nums">
+                                  <div className="flex items-center gap-2 text-xs text-[#5C6B64] mt-0.5 tabular-nums">
                                     <span>{formatDate(file.modifiedTime)}</span>
                                     <span>·</span>
                                     <span>{formatFileSize(file.size)}</span>
                                     {isAudio && (
-                                      <span className="px-2 py-0.5 rounded-full bg-[#FEFBEB] text-[#6B5306] border border-[#F7D147]/50 text-[13px] font-bold">
+                                      <span className="px-2 py-0.2 rounded-full bg-[#DDF3ED] text-[#1E4D42] border border-[#96D6C7] text-[11px] font-semibold">
                                         Audio
                                       </span>
                                     )}
@@ -1175,13 +1184,13 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                                 </div>
                               </div>
 
-                              <div className="shrink-0 text-[13px] font-medium text-[#78716C]">
+                              <div className="shrink-0 text-xs font-medium text-[#5C6B64]">
                                 {isSelected ? (
-                                  <span className="text-[#1E4D42] font-semibold text-[13px]">
+                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#DDF3ED] text-[#1E4D42] border border-[#96D6C7] font-semibold text-xs">
                                     Ready to import
                                   </span>
                                 ) : (
-                                  <span className="text-[13px]">Click to select</span>
+                                  <span className="text-xs">Click to select</span>
                                 )}
                               </div>
                             </div>
@@ -1195,35 +1204,35 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
             </div>
 
             {/* Bottom Action Bar - Strictly pinned and highly visible */}
-            <div className="shrink-0 px-6 py-3.5 border-t border-[#EAE6DF] bg-[#F7F5F0] flex items-center justify-between gap-3 z-20 flex-wrap">
-              <div className="text-[13px] text-[#57534E] flex items-center gap-2 flex-wrap">
+            <div className="shrink-0 px-6 py-3.5 border-t border-[#E2E6E4] bg-[#FDFCF8] flex items-center justify-between gap-3 z-20 flex-wrap">
+              <div className="text-xs text-[#4F5E57] flex items-center gap-2 flex-wrap">
                 {selectedFolderIds.size > 0 ? (
                   <div className="flex items-center gap-2 flex-wrap tabular-nums">
-                    <span className="font-bold text-[#6B5306] bg-[#FEFBEB] border border-[#F7D147] px-3 py-1 rounded-full text-[13px] flex items-center gap-1.5">
-                      <Folder className="w-3.5 h-3.5 text-[#D4AD1F]" />
+                    <span className="font-semibold text-[#234B78] bg-[#EEF4FB] border border-[#528BCA]/40 px-3 py-1 rounded-full text-xs flex items-center gap-1.5">
+                      <Folder className="w-3.5 h-3.5 text-[#528BCA]" />
                       <span>{selectedFolderIds.size} folder{selectedFolderIds.size > 1 ? 's' : ''} selected</span>
                     </span>
-                    <span className="text-[#57534E] text-[13px] font-medium">
+                    <span className="text-[#4F5E57] text-xs font-medium">
                       ({Array.from(selectedFoldersMap.values()).map((f) => f.folder.name).slice(0, 3).join(', ')}
                       {selectedFolderIds.size > 3 ? '...' : ''})
                     </span>
                     {selectedFileIds.size > 0 && (
-                      <span className="text-[#292524] font-semibold text-[13px]">
+                      <span className="text-[#1C1B1F] font-semibold text-xs">
                         + {selectedFileIds.size} individual file{selectedFileIds.size > 1 ? 's' : ''}
                       </span>
                     )}
                   </div>
                 ) : selectedFileIds.size > 0 ? (
                   <div className="flex items-center gap-2 tabular-nums">
-                    <span className="font-bold text-[#292524] text-base">
+                    <span className="font-bold text-[#1C1B1F] text-sm">
                       {selectedFileIds.size} file(s) selected
                     </span>
-                    <span className="text-[#57534E] font-medium">
+                    <span className="text-[#4F5E57] font-medium">
                       ({files.filter((f) => selectedFileIds.has(f.id) && isAudioFile(f)).length} audio)
                     </span>
                   </div>
                 ) : (
-                  <span className="text-base text-[#78716C]">
+                  <span className="text-sm text-[#5C6B64]">
                     Select one or more folders or audio files above to import
                   </span>
                 )}
@@ -1234,7 +1243,7 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                   type="button"
                   onClick={onClose}
                   disabled={isBatchFetching}
-                  className="px-4 py-2 text-[13px] font-semibold text-[#57534E] hover:text-[#292524] rounded-full hover:bg-[#EAE6DF]/60 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
+                  className="border-0 px-4 py-2 text-xs font-semibold text-[#4F5E57] bg-[#FDFCF8] hover:bg-[#F2F5F3] hover:text-[#1C1B1F] rounded-full transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                 >
                   Cancel
                 </button>
@@ -1243,7 +1252,11 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
                   type="button"
                   disabled={isBatchFetching || (selectedFileIds.size === 0 && selectedFolderIds.size === 0)}
                   onClick={handleConfirmImport}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2 font-heading text-sm font-bold rounded-full bg-[#528BCA] hover:bg-[#3A71B0] text-white shadow-2xs transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap shrink-0 tabular-nums"
+                  className={`inline-flex items-center justify-center gap-2 px-5 py-2 font-heading text-xs sm:text-sm font-semibold rounded-full transition-all whitespace-nowrap shrink-0 tabular-nums ${
+                    isBatchFetching || (selectedFileIds.size === 0 && selectedFolderIds.size === 0)
+                      ? 'border-0 bg-[#F2F5F3] text-[#8A9490] cursor-not-allowed shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                      : 'bg-[#528BCA] hover:bg-[#3F78B5] text-white shadow-2xs cursor-pointer'
+                  }`}
                 >
                   {isBatchFetching ? (
                     <>
@@ -1271,4 +1284,6 @@ export const DrivePickerModal: React.FC<DrivePickerModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };

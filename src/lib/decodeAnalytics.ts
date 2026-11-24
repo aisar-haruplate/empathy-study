@@ -13,6 +13,7 @@ import {
   normalizeQualitativeToken,
 } from './taxonomyCategories';
 import { ADKOTM_FIELD_CATALOG } from './adkotmUtils';
+import { splitVenueLocations } from './designSystem';
 
 export type DecodeDimensionKey =
   | 'overview'
@@ -2520,5 +2521,99 @@ export const computeActivityCooccurrenceMatrix = (
     maxCooccurrence,
   };
 };
+
+// ============================================================================
+// 11. Unified Single-Source Signal Normalization for Step 4 Cross-Filtering
+// ============================================================================
+
+/**
+ * Returns the canonical, normalized, deduplicated signal labels for a single
+ * interview within a given ADKOTM dimension (and optional sub-parameter fieldKey).
+ * Uses the exact same traceable aggregation pipeline as the Step 3/4 breakdown
+ * cards and splits multi-venue [IL] strings in M · METADATA so breakdown labels
+ * and cross-filter predicates are guaranteed to stay 100% aligned.
+ */
+export function getInterviewNormalizedSignals(
+  record: InterviewRecord,
+  dimension: ADKOTMDimensionKey,
+  fieldKey?: string
+): string[] {
+  const ds = computeTraceableDimensionDataset([record], dimension);
+  const seen = new Set<string>();
+  const signals: string[] = [];
+
+  for (const group of ds.groups) {
+    for (const item of group.items) {
+      if (item.key === '__null__' || item.count === 0) continue;
+      if (fieldKey && item.fieldKey !== fieldKey) continue;
+
+      const expanded =
+        dimension === 'M' ? splitVenueLocations(item.label) : [item.label.trim()];
+
+      for (const label of expanded) {
+        if (!label) continue;
+        const norm = label.toLowerCase();
+        if (!seen.has(norm)) {
+          seen.add(norm);
+          signals.push(label);
+        }
+      }
+    }
+  }
+
+  return signals;
+}
+
+/**
+ * Case-insensitive normalized signal matcher supporting canonical slash-grouped
+ * aliases (e.g., "Daily / Every Morning" matches "Daily / Every Morning",
+ * "Daily", or "Every Morning").
+ */
+export function matchesNormalizedSignal(
+  interviewSignals: readonly string[],
+  targetLabel: string
+): boolean {
+  const targetNorm = targetLabel.trim().toLowerCase();
+  if (!targetNorm) return false;
+
+  const targetAliases = targetNorm
+    .split(/\s*\/\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  for (const raw of interviewSignals) {
+    const sigNorm = raw.trim().toLowerCase();
+    if (!sigNorm) continue;
+    if (sigNorm === targetNorm) return true;
+
+    const sigAliases = sigNorm
+      .split(/\s*\/\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (targetAliases.some((ta) => sigNorm === ta || sigAliases.includes(ta))) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function recordMatchesNormalizedSignal(
+  record: InterviewRecord,
+  dimension: ADKOTMDimensionKey,
+  targetLabel: string,
+  fieldKey?: string
+): boolean {
+  const signals = getInterviewNormalizedSignals(record, dimension, fieldKey);
+  if (matchesNormalizedSignal(signals, targetLabel)) return true;
+  // If fieldKey was narrow, also allow dimension-wide match as a safe fallback
+  if (fieldKey) {
+    const dimSignals = getInterviewNormalizedSignals(record, dimension);
+    return matchesNormalizedSignal(dimSignals, targetLabel);
+  }
+  return false;
+}
+
 
 

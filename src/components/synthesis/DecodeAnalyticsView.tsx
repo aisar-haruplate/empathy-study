@@ -4,7 +4,6 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
-  Download,
   Filter,
   FolderKanban,
   GitMerge,
@@ -36,11 +35,12 @@ import {
   renameCodeOrCategoryAcrossRecords,
   saveCustomTaxonomy,
 } from '../../lib/taxonomyCrud';
-import { exportDecodesToCSV } from '../../lib/exportUtils';
 import { OverviewBentoTab } from '../bento/OverviewBentoTab';
 import { DimensionBreakdownSection } from '../bento/DimensionBreakdownSection';
 import { TraceabilityDrawer } from '../bento/TraceabilityDrawer';
 import { ManageCategoriesModal } from '../bento/ManageCategoriesModal';
+import { Button } from '../ui/Button';
+import { useSlidingTabIndicator } from '../ui/useSlidingTabIndicator';
 
 export type AnalyticsFolderTabId = 'overview' | ADKOTMDimensionKey;
 
@@ -143,6 +143,13 @@ export const DecodeAnalyticsView: React.FC<DecodeAnalyticsViewProps> = ({
   embedded = false,
 }) => {
   const [activeTab, setActiveTab] = useState<AnalyticsFolderTabId>('overview');
+  const {
+    containerRef: subTabsRef,
+    setTabRef: setSubTabRef,
+    rect: subTabIndicator,
+    animated: subTabAnimated,
+  } = useSlidingTabIndicator<AnalyticsFolderTabId>(activeTab, FOLDER_TABS.length);
+  const activeSubTabMeta = FOLDER_TABS.find((t) => t.id === activeTab) || FOLDER_TABS[0];
   const [customCategories, setCustomCategories] = useState<CustomTaxonomyCategory[]>(() =>
     loadCustomTaxonomy()
   );
@@ -365,7 +372,7 @@ export const DecodeAnalyticsView: React.FC<DecodeAnalyticsViewProps> = ({
         className={
           embedded
             ? 'pb-4 border-b border-[#EAE6DF] flex flex-col sm:flex-row sm:items-center justify-between gap-3'
-            : 'bg-white rounded-3xl border border-[#EAE6DF] shadow-studio px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3'
+            : 'border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3'
         }
       >
         <div>
@@ -392,20 +399,10 @@ export const DecodeAnalyticsView: React.FC<DecodeAnalyticsViewProps> = ({
           <button
             type="button"
             onClick={() => openManageModal('merge')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#EAE6DF] bg-white hover:bg-[#F7F5F0] text-[#292524] text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            className="border-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white hover:bg-[#F7F5F0] text-[#292524] text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
           >
             <GitMerge className="w-4 h-4 text-[#528BCA]" />
             <span>Merge Codes</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => exportDecodesToCSV(verifiedDecodedRecords)}
-            disabled={verifiedDecodedRecords.length === 0}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#EAE6DF] bg-white hover:bg-[#F7F5F0] disabled:opacity-40 text-[#292524] text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <Download className="w-4 h-4 text-[#57534E]" />
-            <span>Export CSV</span>
           </button>
 
           <button
@@ -421,7 +418,7 @@ export const DecodeAnalyticsView: React.FC<DecodeAnalyticsViewProps> = ({
 
       {/* Transient Action Feedback Banner */}
       {actionNotice && (
-        <div className="bg-[#F2FBF8] border border-[#96D6C7] rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+        <div className="border-0 bg-[#F2FBF8] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-base leading-[1.65] text-[#1E4D42] font-medium">
             <CheckCircle2 className="w-4 h-4 text-[#1E4D42] shrink-0" />
             <span>{actionNotice}</span>
@@ -438,7 +435,7 @@ export const DecodeAnalyticsView: React.FC<DecodeAnalyticsViewProps> = ({
 
       {/* Active Cross-Filter Banner */}
       {activeOverviewFilter && (
-        <div className="bg-[#EEF4FB] border border-[#528BCA]/40 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="border-0 bg-[#EEF4FB] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 text-base text-[#1C1B1F] flex-wrap">
             <Filter className="w-4 h-4 text-[#528BCA] shrink-0" />
             <span className="font-semibold">Cross-Filtered by [{activeOverviewFilter.dimension}]:</span>
@@ -452,7 +449,7 @@ export const DecodeAnalyticsView: React.FC<DecodeAnalyticsViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveOverviewFilter(null)}
-            className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#528BCA]/40 hover:bg-[#DCE8F7] text-[13px] font-semibold text-[#234B78] cursor-pointer shrink-0"
+            className="border-0 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white hover:bg-[#DCE8F7] text-[13px] font-semibold text-[#234B78] cursor-pointer shrink-0 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
           >
             <X className="w-3.5 h-3.5" />
             <span>Clear Filter</span>
@@ -460,14 +457,42 @@ export const DecodeAnalyticsView: React.FC<DecodeAnalyticsViewProps> = ({
         </div>
       )}
 
-      {/* Flush Top Sub-Tab Strip + Connected Panel Body */}
-      <div className="rounded-3xl border border-[#D5DDD8] bg-[#FDFCF8] shadow-sm overflow-hidden">
+      {/* Flush Top Connected Rectangular Sub-Tab Strip (with Gliding Active Surface Block) */}
+      <div className="space-y-2">
         <div
+          ref={subTabsRef}
           role="tablist"
           aria-label="ADKOTM Decode Analytics Dimensions"
-          className="flex w-full items-stretch bg-[#F2F5F3] border-b border-[#D5DDD8] overflow-x-auto no-scrollbar divide-x divide-[#D5DDD8]/70"
+          className="relative flex w-full items-stretch rounded-xl border-0 bg-[#F2F5F3] dark:bg-[#222926] overflow-x-auto no-scrollbar divide-x divide-[#E2E6E4]/60 dark:divide-[#2E3834] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)]"
         >
-          {FOLDER_TABS.map((tab) => {
+          {/* Single Gliding Elevated Active Tab Block + Bottom Accent */}
+          {subTabIndicator.ready && subTabIndicator.width > 0 && (
+            <span
+              aria-hidden="true"
+              style={{
+                transform: `translate3d(${subTabIndicator.left}px, 0, 0)`,
+                width: `${subTabIndicator.width}px`,
+              }}
+              className={`pointer-events-none absolute inset-y-0 left-0 z-0 bg-white dark:bg-[#1A201D] shadow-sm will-change-[transform,width] ${
+                activeTab === FOLDER_TABS[0].id
+                  ? 'rounded-l-xl'
+                  : activeTab === FOLDER_TABS[FOLDER_TABS.length - 1].id
+                  ? 'rounded-r-xl'
+                  : 'rounded-none'
+              } ${
+                subTabAnimated
+                  ? 'transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                  : 'transition-none'
+              }`}
+            >
+              <span
+                style={{ backgroundColor: activeSubTabMeta.activeBarColor }}
+                className="absolute inset-x-0 bottom-0 h-[2.5px]"
+              />
+            </span>
+          )}
+
+          {FOLDER_TABS.map((tab, idx) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             const count = tabCounts[tab.id] ?? 0;
@@ -475,36 +500,38 @@ export const DecodeAnalyticsView: React.FC<DecodeAnalyticsViewProps> = ({
             return (
               <button
                 key={tab.id}
+                ref={setSubTabRef(tab.id)}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveTab(tab.id)}
-                className={`group relative flex-auto shrink-0 min-h-[46px] inline-flex items-center justify-center gap-1.5 px-2 xl:px-3 py-2.5 text-[11.5px] xl:text-[12px] whitespace-nowrap transition-colors cursor-pointer ${
+                className={`group relative z-10 flex-auto shrink-0 min-h-[46px] inline-flex items-center justify-center gap-1.5 px-2 xl:px-3 py-2.5 text-[11.5px] xl:text-[12px] whitespace-nowrap border-0 !bg-transparent !shadow-none transition-colors duration-200 cursor-pointer ${
+                  idx === 0
+                    ? 'rounded-l-xl'
+                    : idx === FOLDER_TABS.length - 1
+                    ? 'rounded-r-xl'
+                    : 'rounded-none'
+                } ${
                   isActive
-                    ? 'bg-[#FDFCF8] text-[#1C1B1F] font-semibold'
-                    : 'bg-[#F2F5F3] text-[#444846] font-medium hover:text-[#1C1B1F] hover:bg-[#DCE8F7]/40'
+                    ? 'text-[#1E2421] dark:text-[#F3F6F4] font-semibold'
+                    : 'text-[#444846] dark:text-[#A3B0AA] font-medium hover:text-[#1E2421] dark:hover:text-[#F3F6F4]'
                 }`}
               >
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    style={{ backgroundColor: tab.activeBarColor }}
-                    className="absolute inset-x-0 bottom-0 h-[3px]"
-                  />
-                )}
                 <Icon
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    isActive ? tab.activeAccentClass : 'text-[#727975] group-hover:text-[#1C1B1F]'
+                  className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+                    isActive
+                      ? tab.activeAccentClass
+                      : 'text-[#727975] dark:text-[#8E9C96] group-hover:text-[#1E2421] dark:group-hover:text-[#F3F6F4]'
                   }`}
                 />
-                <span className="font-heading uppercase tracking-[0.02em]">
+                <span className="font-heading uppercase tracking-[0.06em] text-[11px] font-semibold">
                   {tab.label}
                 </span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-full border text-[11px] font-mono font-semibold tabular-nums leading-none shrink-0 ${
+                  className={`px-1.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums leading-none shrink-0 ${
                     isActive
                       ? tab.badgeActiveClass
-                      : 'bg-[#E7ECE9] text-[#444846] border-transparent'
+                      : 'bg-[#E7ECE9] dark:bg-[#2A332F] text-[#444846] dark:text-[#C4D0CA]'
                   }`}
                 >
                   {count}
@@ -514,11 +541,11 @@ export const DecodeAnalyticsView: React.FC<DecodeAnalyticsViewProps> = ({
           })}
         </div>
 
-        {/* Connected Main Panel Body */}
+        {/* Flattened Main Canvas Body (Single Card Depth) */}
         <div
           role="tabpanel"
           aria-label={`Analytics content for ${activeTab}`}
-          className="bg-[#FDFCF8] p-5"
+          className="pt-3"
         >
           {activeTab === 'overview' ? (
             <OverviewBentoTab
@@ -530,29 +557,29 @@ export const DecodeAnalyticsView: React.FC<DecodeAnalyticsViewProps> = ({
               activeFilterKey={activeOverviewFilter?.filterKey || null}
             />
           ) : (
-            <div className="space-y-4">
-              {/* Dimension quick context bar */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#EAE6DF]">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-heading text-base font-bold text-[#292524]">
+            <div className="space-y-6">
+              {/* Dimension Sub-Header Directly on Main Canvas */}
+              <div className="px-1 pt-2 pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] uppercase tracking-[0.08em] font-semibold bg-[#EEF4FB] text-[#234B78] border border-[#528BCA]/35">
                     {FOLDER_TABS.find((t) => t.id === activeTab)?.label || activeTab}
                   </span>
-                  <span className="text-[13px] text-[#78716C]">·</span>
-                  <span className="text-[13px] font-mono text-[#57534E] tabular-nums">
+                  <span className="text-[13px] font-normal text-[#64748B] tabular-nums">
                     {datasetsByDim[activeTab].totalSignals} coded signals across{' '}
                     {datasetsByDim[activeTab].groups.length} parameter group
                     {datasetsByDim[activeTab].groups.length === 1 ? '' : 's'}
                   </span>
                 </div>
 
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => openManageModal('create')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#EAE6DF] bg-[#F7F5F0] hover:bg-[#EAE6DF]/60 text-[#292524] text-[13px] font-semibold cursor-pointer self-start sm:self-auto whitespace-nowrap"
+                  className="self-start sm:self-auto"
                 >
                   <FolderKanban className="w-4 h-4 text-[#528BCA]" />
                   <span>+ Add {activeTab} Category / Parameter</span>
-                </button>
+                </Button>
               </div>
 
               <DimensionBreakdownSection

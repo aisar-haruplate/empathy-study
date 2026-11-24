@@ -82,7 +82,7 @@ export const TraceabilityDrawer: React.FC<TraceabilityDrawerProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-full border border-[#EAE6DF] bg-white hover:bg-[#F7F5F0] text-[#78716C] hover:text-[#292524] transition-colors cursor-pointer shrink-0"
+              className="border-0 p-1.5 rounded-full bg-white hover:bg-[#F7F5F0] text-[#78716C] hover:text-[#292524] transition-colors cursor-pointer shrink-0 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
               aria-label="Close traceability drawer"
             >
               <X className="w-4 h-4" />
@@ -90,7 +90,7 @@ export const TraceabilityDrawer: React.FC<TraceabilityDrawerProps> = ({
           </div>
 
           {/* Exact Reconciled Math Formula Readout */}
-          <div className="rounded-2xl border border-[#F7D147] bg-[#FEFBEB] px-3.5 py-3 space-y-1">
+          <div className="rounded-2xl border-0 bg-[#FEFBEB] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] px-3.5 py-3 space-y-1">
             <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#6B5306] font-mono tabular-nums">
               <Calculator className="w-4 h-4 text-[#6B5306] shrink-0" />
               <span>{item.formulaText}</span>
@@ -108,10 +108,10 @@ export const TraceabilityDrawer: React.FC<TraceabilityDrawerProps> = ({
                   onToggleOverviewFilter(item);
                   onClose();
                 }}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`border-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                   isFilterActive
-                    ? 'border-[#528BCA] bg-[#EEF4FB] text-[#234B78] hover:bg-[#DCE8F7]'
-                    : 'border-[#D5DDD8] bg-[#F2F5F3] text-[#1C1B1F] hover:bg-[#EEF4FB] hover:border-[#528BCA]/45 hover:text-[#234B78]'
+                    ? 'border-0 bg-[#EEF4FB] text-[#234B78] hover:bg-[#DCE8F7] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                    : 'border-0 bg-[#F2F5F3] text-[#1C1B1F] hover:bg-[#EEF4FB] hover:text-[#234B78] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
                 }`}
               >
                 {isFilterActive ? (
@@ -145,7 +145,7 @@ export const TraceabilityDrawer: React.FC<TraceabilityDrawerProps> = ({
           </div>
 
           {item.contributors.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-dashed border-[#EAE6DF] p-8 text-center">
+            <div className="border-0 bg-white dark:bg-[#1A201D] rounded-2xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] p-8 text-center">
               <p className="text-lg font-medium text-[#78716C]">
                 No contributing interview records matched this entry.
               </p>
@@ -154,7 +154,7 @@ export const TraceabilityDrawer: React.FC<TraceabilityDrawerProps> = ({
             item.contributors.map((contrib) => (
               <article
                 key={`${contrib.recordId}-${contrib.fieldKey}`}
-                className="bg-white rounded-2xl border border-[#EAE6DF] p-4 space-y-2.5 shadow-studio"
+                className="border-0 bg-white dark:bg-[#1A201D] rounded-2xl p-4 space-y-2.5 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -180,7 +180,7 @@ export const TraceabilityDrawer: React.FC<TraceabilityDrawerProps> = ({
                         onOpenCard(contrib.recordId);
                         onClose();
                       }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#528BCA]/40 bg-[#EEF4FB] hover:bg-[#DCE8F7] text-[13px] font-semibold text-[#234B78] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                      className="border-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#EEF4FB] hover:bg-[#DCE8F7] text-[13px] font-semibold text-[#234B78] transition-colors cursor-pointer shrink-0 whitespace-nowrap shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                     >
                       <span>Open Review</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
@@ -189,12 +189,12 @@ export const TraceabilityDrawer: React.FC<TraceabilityDrawerProps> = ({
                 </div>
 
                 {contrib.quote ? (
-                  <blockquote className="rounded-xl border border-[#E2E6E4] bg-[#F2F5F3] px-4 py-3 text-base text-[#1C1B1F] leading-[1.65] flex items-start gap-2.5">
+                  <blockquote className="rounded-xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] px-4 py-3 text-base text-[#1C1B1F] leading-[1.65] flex items-start gap-2.5">
                     <Quote className="w-4 h-4 text-[#528BCA] shrink-0 mt-1" />
                     <span>&ldquo;{contrib.quote}&rdquo;</span>
                   </blockquote>
                 ) : (
-                  <div className="rounded-xl border border-dashed border-[#EAE6DF] bg-[#F7F5F0]/60 px-3.5 py-2.5 text-[13px] leading-[1.65] text-[#78716C]">
+                  <div className="rounded-xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] px-3.5 py-2.5 text-[13px] leading-[1.65] text-[#78716C]">
                     Coded from structured/filename metadata without an inline transcript quote span.
                   </div>
                 )}

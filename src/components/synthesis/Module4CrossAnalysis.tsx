@@ -14,11 +14,17 @@ import {
   Check,
   Eye,
   SlidersHorizontal,
-  Sparkles,
   Quote,
   AlertCircle,
   Filter,
+  CheckCircle2,
+  GitCompare,
 } from 'lucide-react';
+import { AssistantIcon } from '../AssistantIcon';
+import { SlidingPillTabs } from '../ui/SlidingPillTabs';
+import { Button, buttonClasses } from '../ui/Button';
+import { lerpInt, useChartReveal } from '../../hooks/useChartReveal';
+import { PebbleCalloutCard, RoundedBarChart } from '../charts/DashboardPrimitives';
 import type {
   ADKOTMDimensionKey,
   CrossAnalysisFormula,
@@ -32,15 +38,19 @@ import {
   NULL_SENTINEL,
   NULL_TIER_LABEL,
   resolveTierThresholds,
-  type BarDistributionResult,
   type CrossAnalysisComputedRow,
   type CrossAnalysisSlicerState,
 } from '../../domain/adkotm';
 import { DecodeCrudModal } from '../review/DecodeCrudModal';
 import { FormulaBuilderModal } from './FormulaBuilderModal';
-import { AdkotmCategoryChartsGrid } from '../charts/AdkotmCategoryCharts';
+import { Step4ScoreDriverGrid } from '../charts/Step4ScoreDriverGrid';
 import type { TraceableBreakdownItem } from '../../lib/decodeAnalytics';
-import { exportDecodesToCSV, exportDecodesToDoc, openPrintablePDFReport } from '../../lib/exportUtils';
+import {
+  ADKOTM_DIMENSION_META as DIMENSION_BADGE_COLORS,
+  TIER_PALETTE,
+  splitVenueLocations,
+} from '../../lib/designSystem';
+import { exportStep4DossierToSheets, exportStep4DossierToWordDocx, openStep4DossierPdfReport } from '../../lib/studyExports';
 import { isAnalysisEligibleRecord } from '../../lib/recordEligibility';
 import { isHumanVerifiedRecord } from '../../lib/adkotmCopilot';
 
@@ -64,22 +74,7 @@ const INITIAL_SLICERS: CrossAnalysisSlicerState = {
   PP: 'ALL',
   hideNulls: false,
   search: '',
-};
-
-const TIER_PALETTE = [
-  { bar: '#4FA896', bg: '#DDF3ED', text: '#1C5B4E', border: '#96D6C7' }, // High / Top tier (Mint Green)
-  { bar: '#528BCA', bg: '#DCE8F7', text: '#234B78', border: '#A7C6EA' }, // Medium-High (Cornflower Blue)
-  { bar: '#E5B822', bg: '#FDF3C7', text: '#735907', border: '#F7D147' }, // Medium (Sunburst Yellow)
-  { bar: '#7C8CE0', bg: '#E9ECFB', text: '#35407A', border: '#C0C8F2' }, // Low (Soft Periwinkle)
-];
-
-const DIMENSION_BADGE_COLORS: Record<ADKOTMDimensionKey, { bg: string; text: string; border: string }> = {
-  O: { bg: '#FDF3C7', text: '#735907', border: '#F7D147' },
-  A: { bg: '#DDF3ED', text: '#1C5B4E', border: '#96D6C7' },
-  K: { bg: '#DCE8F7', text: '#234B78', border: '#A7C6EA' },
-  D: { bg: '#E9ECFB', text: '#35407A', border: '#C0C8F2' },
-  T: { bg: '#E7ECE9', text: '#3A4A43', border: '#C9D2CE' },
-  M: { bg: '#F2F5F3', text: '#4F5E57', border: '#D4DFD9' },
+  signalFilter: null,
 };
 
 function loadSavedFormulas(): CrossAnalysisFormula[] {
@@ -98,95 +93,6 @@ function loadSavedFormulas(): CrossAnalysisFormula[] {
   return DEFAULT_CROSS_ANALYSIS_FORMULAS;
 }
 
-interface HorizontalBarCardProps {
-  title: string;
-  subtitle: string;
-  distribution: BarDistributionResult;
-  activeFilterKey: string;
-  onSelectBar: (valueKey: string) => void;
-  defaultBarColor?: string;
-  headerRight?: React.ReactNode;
-}
-
-const HorizontalBarCard: React.FC<HorizontalBarCardProps> = ({
-  title,
-  subtitle,
-  distribution,
-  activeFilterKey,
-  onSelectBar,
-  defaultBarColor = '#528BCA',
-  headerRight,
-}) => {
-  const maxCount = Math.max(1, ...distribution.items.map((i) => i.count));
-
-  return (
-    <div className="bg-[#FDFCF8] rounded-3xl border border-[#D4DFD9] p-5 flex flex-col gap-3.5 shadow-2xs">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h4 className="font-heading text-sm font-bold text-[#1B2420] leading-snug">{title}</h4>
-          <p className="text-xs text-[#4F5E57] mt-0.5 leading-snug">{subtitle}</p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {headerRight}
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-[#F2F5F3] text-[#4F5E57] border border-[#E0E7E3]">
-            {distribution.statedCount}/{distribution.totalCount} stated
-          </span>
-        </div>
-      </div>
-
-      {distribution.items.length === 0 ? (
-        <div className="py-6 text-center text-xs text-[#4F5E57] bg-[#F2F5F3]/60 rounded-2xl border border-dashed border-[#D4DFD9]">
-          No matching records in current slicer selection.
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          {distribution.items.map((item) => {
-            const isSelected = activeFilterKey === item.valueKey;
-            const barWidth = Math.max(item.count > 0 ? 6 : 0, Math.round((item.count / maxCount) * 100));
-            const barColor = item.isNull ? '#C9D2CE' : item.color || defaultBarColor;
-
-            return (
-              <button
-                key={item.valueKey}
-                type="button"
-                onClick={() => onSelectBar(isSelected ? 'ALL' : item.valueKey)}
-                title={`Click to ${isSelected ? 'clear filter' : `filter by ${item.label}`}`}
-                className={`w-full text-left p-2.5 rounded-2xl border transition-all cursor-pointer ${
-                  isSelected
-                    ? 'bg-[#DCE8F7]/65 border-[#528BCA] ring-1 ring-[#528BCA]/30'
-                    : 'bg-[#F2F5F3]/55 border-transparent hover:bg-[#F2F5F3] hover:border-[#D4DFD9]'
-                }`}
-              >
-                <div className="flex items-baseline justify-between gap-3 mb-1.5">
-                  <span
-                    className={`text-xs font-semibold leading-snug break-words ${
-                      item.isNull ? 'text-[#5C6B64] italic' : 'text-[#1B2420]'
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                  <span className="text-xs font-mono font-semibold text-[#1B2420] shrink-0 whitespace-nowrap">
-                    {item.count}{' '}
-                    <span className="text-[#4F5E57] font-normal">
-                      {item.isNull ? `(${item.totalPct}% of all)` : `(${item.validPct}% valid)`}
-                    </span>
-                  </span>
-                </div>
-                <div className="w-full h-2.5 rounded-full bg-[#E7ECE9] overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-300"
-                    style={{ width: `${barWidth}%`, backgroundColor: barColor }}
-                  />
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-};
-
 export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
   records,
   sessions,
@@ -204,7 +110,17 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
 
   // Re-sync formulas when updated from AI Copilot or Version Control Modal
   useEffect(() => {
-    const handleSync = () => setFormulas(loadSavedFormulas());
+    const handleSync = (evt?: Event) => {
+      const updated = loadSavedFormulas();
+      setFormulas(updated);
+      const customEvt = evt as CustomEvent<{ activeFormulaId?: string }> | undefined;
+      const requestedId =
+        customEvt?.detail?.activeFormulaId ||
+        (typeof window !== 'undefined' ? window.localStorage.getItem('empathy_active_formula_id') : null);
+      if (requestedId && updated.some((f) => f.id === requestedId)) {
+        setActiveFormulaId(requestedId);
+      }
+    };
     window.addEventListener('empathy_formulas_updated', handleSync);
     window.addEventListener('storage', handleSync);
     return () => {
@@ -281,9 +197,23 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
       }
       return { values: Array.from(vals).sort(), hasNull };
     };
+    const collectVenues = () => {
+      const vals = new Set<string>();
+      let hasNull = false;
+      for (const r of allComputedRows) {
+        if (r.signals.IL === null) {
+          hasNull = true;
+        } else {
+          for (const v of splitVenueLocations(r.signals.IL)) {
+            vals.add(v);
+          }
+        }
+      }
+      return { values: Array.from(vals).sort(), hasNull };
+    };
     return {
       FR: collect((r) => r.signals.FR),
-      IL: collect((r) => r.signals.IL),
+      IL: collectVenues(),
       AW: collect((r) => r.signals.AW),
       PP: collect((r) => r.signals.PP),
     };
@@ -298,6 +228,7 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
     if (slicers.PP !== 'ALL') n++;
     if (slicers.hideNulls) n++;
     if (slicers.search.trim()) n++;
+    if (slicers.signalFilter) n++;
     return n;
   }, [slicers]);
 
@@ -343,6 +274,16 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
     [filteredRows]
   );
 
+  const step4RevealKey = `${activeFormula.id}-${slicers.tier}-${slicers.FR}-${slicers.IL}-${slicers.AW}-${slicers.PP}-${slicers.signalFilter?.label || ''}-${slicers.search}-${slicers.hideNulls}-${filteredRows.length}`;
+  const { ref: avgRevealRef, progress: step4Progress } = useChartReveal(
+    step4RevealKey,
+    { durationMs: 700 }
+  );
+  const { ref: matrixRevealRef, rowProgress: step4RowProgress } = useChartReveal(
+    `matrix-${step4RevealKey}`,
+    { durationMs: 700, staggerTailMs: 260 }
+  );
+
   const handleSelectAdkotmChartItem = (item: TraceableBreakdownItem) => {
     const valKey = item.key === '__null__' ? NULL_SENTINEL : item.label;
     if (item.dimension === 'D' && item.fieldKey === 'familyRole') {
@@ -362,12 +303,73 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
       return;
     }
     if (item.key !== '__null__') {
-      setSlicers((prev) => ({
-        ...prev,
-        search: prev.search === item.label ? '' : item.label,
-      }));
+      const shortCodeMap: Record<string, string> = {
+        familyRole: 'FR',
+        residentialLocation: 'RL',
+        productsPurchased: 'PP',
+        brandPreferences: 'PP1',
+        awarenessLevel: 'AW',
+        interviewLocation: 'IL',
+      };
+      const shortCode = shortCodeMap[item.fieldKey] || item.dimension;
+      setSlicers((prev) => {
+        const isSame =
+          prev.signalFilter?.dimension === item.dimension &&
+          prev.signalFilter?.label.toLowerCase() === item.label.toLowerCase();
+        return {
+          ...prev,
+          signalFilter: isSame
+            ? null
+            : {
+                dimension: item.dimension,
+                fieldKey: item.fieldKey,
+                shortCode,
+                label: item.label,
+              },
+        };
+      });
     }
   };
+
+  // Active breakdown filter pill descriptor for the Interactive Slicers bar
+  const activeBreakdownPill = useMemo(() => {
+    if (slicers.signalFilter) {
+      return {
+        label: slicers.signalFilter.label,
+        tag: slicers.signalFilter.shortCode,
+        onClear: () => setSlicers((prev) => ({ ...prev, signalFilter: null })),
+      };
+    }
+    if (slicers.IL !== 'ALL' && slicers.IL !== NULL_SENTINEL) {
+      return {
+        label: slicers.IL,
+        tag: 'M',
+        onClear: () => setSlicers((prev) => ({ ...prev, IL: 'ALL' })),
+      };
+    }
+    if (slicers.FR !== 'ALL' && slicers.FR !== NULL_SENTINEL) {
+      return {
+        label: slicers.FR,
+        tag: 'FR',
+        onClear: () => setSlicers((prev) => ({ ...prev, FR: 'ALL' })),
+      };
+    }
+    if (slicers.AW !== 'ALL' && slicers.AW !== NULL_SENTINEL) {
+      return {
+        label: slicers.AW,
+        tag: 'AW',
+        onClear: () => setSlicers((prev) => ({ ...prev, AW: 'ALL' })),
+      };
+    }
+    if (slicers.PP !== 'ALL' && slicers.PP !== NULL_SENTINEL) {
+      return {
+        label: slicers.PP,
+        tag: 'PP',
+        onClear: () => setSlicers((prev) => ({ ...prev, PP: 'ALL' })),
+      };
+    }
+    return null;
+  }, [slicers]);
 
   // Persist formula changes & broadcast update event
   const persistFormulas = (next: CrossAnalysisFormula[]) => {
@@ -474,162 +476,194 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
     });
   };
 
-  const handleExportCSV = () =>
-    exportDecodesToCSV(getExportSyncedRecords(), { dimensions: visibleDimensions });
-  const handleExportDoc = () =>
-    exportDecodesToDoc(getExportSyncedRecords(), { dimensions: visibleDimensions });
+  const handleExportSheets = () =>
+    exportStep4DossierToSheets(getExportSyncedRecords(), formulas, activeFormula);
+  const handleExportDocx = () =>
+    exportStep4DossierToWordDocx(getExportSyncedRecords(), formulas, activeFormula);
   const handleExportPDF = () =>
-    openPrintablePDFReport(getExportSyncedRecords(), { dimensions: visibleDimensions });
+    openStep4DossierPdfReport(getExportSyncedRecords(), formulas, activeFormula);
 
   return (
-    <div className="space-y-5 animate-in fade-in duration-300">
-      {/* Top Header + Formula CRUD Bar */}
-      <div className="bg-[#FDFCF8] rounded-3xl border border-[#D4DFD9] p-5 shadow-2xs space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h2 className="font-heading text-xl font-bold text-[#1B2420] tracking-[-0.02em]">
-                Step 4 · Cross-Analysis &amp; Decision Matrix
+    <div className="space-y-6 animate-in fade-in duration-300">
+      {/* Step 4 Top Instruction & Model Card (matches Step 1 baseline) */}
+      <div className="bg-[#F2F5F3] rounded-[32px] p-5 sm:p-7 shadow-sm space-y-4">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-[#DCE8F7] text-[#528BCA] flex items-center justify-center shrink-0">
+              <GitCompare className="w-6 h-6" />
+            </div>
+            <div className="flex items-center gap-3 flex-wrap min-w-0">
+              <h2 className="font-heading text-2xl sm:text-[32px] leading-tight font-medium text-[#1C1B1F] tracking-[-0.01em] whitespace-nowrap shrink-0">
+                Step 4: Cross-Analysis
               </h2>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-[#DDF3ED] text-[#1C5B4E] border border-[#96D6C7]">
+              <span className="px-3.5 py-1 rounded-full text-xs font-medium text-[#133830] bg-[#DDF3ED] tabular-nums whitespace-nowrap shrink-0">
                 {eligibleRecords.length} Verified
               </span>
               {pendingVerificationCount > 0 && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#FDF3C7] text-[#735907] border border-[#F7D147]">
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-[#FDF3C7] text-[#735907] whitespace-nowrap shrink-0">
                   <AlertCircle className="w-3.5 h-3.5" />
                   {pendingVerificationCount} pending Step 3 verification
                 </span>
               )}
             </div>
-            <p className="text-sm text-[#4F5E57] mt-1">
-              {activeFormula.description}
-            </p>
           </div>
 
-          {/* Action Toolbar */}
+          {/* Fixed-Width Top Action Toolbar (Never Shifts When Switching Models) */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => {
                 setFormulaToEdit(null);
                 setIsFormulaModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-[#528BCA] hover:bg-[#3F78B5] text-white cursor-pointer transition-colors shadow-2xs"
             >
               <Plus className="w-3.5 h-3.5" />
               Add Formula
-            </button>
-            <button
-              type="button"
+            </Button>
+            {onOpenAiAssistant && (
+              <Button variant="mint" size="sm" onClick={onOpenAiAssistant}>
+                <AssistantIcon className="w-3.5 h-3.5" />
+                AI Copilot
+              </Button>
+            )}
+            <div className="h-5 w-px bg-[#D4DFD9] dark:bg-[#2A332F] mx-0.5 hidden sm:block" />
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleExportSheets}
+              disabled={eligibleRecords.length === 0}
+              title="Download 5-tab Full Study Dossier workbook (.xlsx) with live cross-tab formulas"
+            >
+              <Download className="w-3.5 h-3.5 text-[#4FA896]" />
+              Sheets
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleExportDocx}
+              disabled={eligibleRecords.length === 0}
+              title="Download Complete Study Dossier (.docx) with Step 3 + Step 4 charts & Decision Matrix"
+            >
+              <FileText className="w-3.5 h-3.5 text-[#528BCA]" />
+              Word (.docx)
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleExportPDF}
+              disabled={eligibleRecords.length === 0}
+              title="Open Complete Study Dossier printable PDF report"
+            >
+              <Printer className="w-3.5 h-3.5 text-[#E5B822]" />
+              PDF
+            </Button>
+          </div>
+        </div>
+
+        {/* Full-Width Justified Model Description */}
+        <p className="w-full max-w-none text-base text-[#444846] leading-relaxed text-justify">
+          {activeFormula.description}
+        </p>
+
+        {/* Formula Switcher Pills + Model-Specific Actions (Configure, Delete, Revert History) */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[#D4DFD9]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-heading text-xs font-semibold text-[#64748B] mr-1">
+              Active Model:
+            </span>
+            {formulas.map((f) => {
+              const isActive = f.id === activeFormula.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveFormulaId(f.id);
+                    setSlicers((prev) => ({ ...prev, tier: 'ALL' }));
+                  }}
+                  className={buttonClasses(isActive ? 'primary' : 'secondary', 'sm')}
+                >
+                  <span>{f.name}</span>
+                  <span
+                    className={`tabular-nums text-[11px] px-1.5 py-0.2 rounded-full ${
+                      isActive ? 'bg-white/20 text-white' : 'bg-[#F2F5F3] text-[#64748B]'
+                    }`}
+                  >
+                    {f.code}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0 ml-auto">
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setFormulaToEdit(activeFormula);
                 setIsFormulaModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-[#F2F5F3] hover:bg-[#DCE8F7] text-[#1B2420] border border-[#D4DFD9] cursor-pointer transition-colors"
             >
               <Settings className="w-3.5 h-3.5 text-[#528BCA]" />
               Configure
-            </button>
+            </Button>
             {activeFormula.id !== 'spending_power' && (
-              <button
-                type="button"
+              <Button
+                variant="destructive"
+                size="sm"
                 onClick={() => handleDeleteFormula(activeFormula.id)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#FDFCF8] hover:bg-[#FDECEC] text-[#B93838] border border-[#EBC4C4] cursor-pointer transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Delete
-              </button>
+              </Button>
             )}
             {onOpenVersionHistory && (
-              <button
-                type="button"
-                onClick={onOpenVersionHistory}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#F2F5F3] hover:bg-[#E7ECE9] text-[#4F5E57] border border-[#D4DFD9] cursor-pointer transition-colors"
-              >
+              <Button variant="secondary" size="sm" onClick={onOpenVersionHistory}>
                 <History className="w-3.5 h-3.5" />
                 Revert History
-              </button>
+              </Button>
             )}
-            {onOpenAiAssistant && (
-              <button
-                type="button"
-                onClick={onOpenAiAssistant}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#DDF3ED] hover:bg-[#C6EBE0] text-[#1C5B4E] border border-[#96D6C7] cursor-pointer transition-colors"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                AI Copilot
-              </button>
-            )}
-            <div className="h-5 w-px bg-[#D4DFD9] mx-0.5 hidden sm:block" />
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              disabled={eligibleRecords.length === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#FDFCF8] hover:bg-[#F2F5F3] text-[#1B2420] border border-[#D4DFD9] disabled:opacity-45 cursor-pointer transition-colors"
-            >
-              <Download className="w-3.5 h-3.5 text-[#4FA896]" />
-              CSV
-            </button>
-            <button
-              type="button"
-              onClick={handleExportDoc}
-              disabled={eligibleRecords.length === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#FDFCF8] hover:bg-[#F2F5F3] text-[#1B2420] border border-[#D4DFD9] disabled:opacity-45 cursor-pointer transition-colors"
-            >
-              <FileText className="w-3.5 h-3.5 text-[#528BCA]" />
-              Word
-            </button>
-            <button
-              type="button"
-              onClick={handleExportPDF}
-              disabled={eligibleRecords.length === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#FDFCF8] hover:bg-[#F2F5F3] text-[#1B2420] border border-[#D4DFD9] disabled:opacity-45 cursor-pointer transition-colors"
-            >
-              <Printer className="w-3.5 h-3.5 text-[#E5B822]" />
-              PDF
-            </button>
           </div>
-        </div>
-
-        {/* Formula Switcher Pills */}
-        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#E0E7E3]">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#4F5E57] mr-1">
-            Active Model:
-          </span>
-          {formulas.map((f) => {
-            const isActive = f.id === activeFormula.id;
-            return (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => {
-                  setActiveFormulaId(f.id);
-                  setSlicers((prev) => ({ ...prev, tier: 'ALL' }));
-                }}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
-                  isActive
-                    ? 'bg-[#528BCA] text-white border-[#528BCA] shadow-2xs'
-                    : 'bg-[#F2F5F3] text-[#1B2420] border-[#D4DFD9] hover:bg-[#DCE8F7]/60 hover:border-[#528BCA]/40'
-                }`}
-              >
-                <span>{f.name}</span>
-                <span
-                  className={`font-mono text-[11px] px-1.5 py-0.2 rounded-full ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-[#FDFCF8] text-[#4F5E57]'
-                  }`}
-                >
-                  {f.code}
-                </span>
-              </button>
-            );
-          })}
         </div>
       </div>
 
+      {/* Step 4 Completion Status Card */}
+      {eligibleRecords.length > 0 && (
+        <div className="bg-[#DDF3ED] rounded-[32px] p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-full bg-[#4FA896] text-white flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-xl font-heading font-medium text-[#133830] flex items-center gap-2 flex-wrap">
+                <span>Step 4 Complete</span>
+                <span className="text-xs font-medium px-3 py-0.5 rounded-full bg-[#96D6C7]/60 text-[#133830] tabular-nums">
+                  {eligibleRecords.length} Verified Interviews Scored · {activeFormula.name}
+                </span>
+              </div>
+              <p className="text-base text-[#133830]/90 mt-1 leading-relaxed">
+                All verified interviews are scored and cross-filtered live. Export your decision dossier in CSV, Word, or PDF anytime.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportPDF}
+            className="md3-btn-primary inline-flex items-center gap-2 px-6 py-2.5 cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <Printer className="w-4 h-4" />
+            <span>Export Report (PDF)</span>
+          </button>
+        </div>
+      )}
+
       {/* Empty State */}
       {eligibleRecords.length === 0 ? (
-        <div className="bg-[#FDFCF8] rounded-3xl border border-[#D4DFD9] p-10 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-[#F2F5F3] border border-[#D4DFD9] mx-auto flex items-center justify-center text-[#528BCA]">
+        <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] p-10 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] mx-auto flex items-center justify-center text-[#528BCA]">
             <SlidersHorizontal className="w-5 h-5" />
           </div>
           <h3 className="font-heading text-base font-bold text-[#1B2420]">
@@ -671,10 +705,10 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                   onClick={() =>
                     setSlicers((prev) => ({ ...prev, tier: prev.tier === tier ? 'ALL' : tier }))
                   }
-                  className={`text-left p-4 rounded-3xl border transition-all cursor-pointer ${
+                  className={`text-left p-5 rounded-3xl border-0 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md cursor-pointer ${
                     isSelected
-                      ? 'bg-[#DCE8F7]/75 border-[#528BCA] ring-2 ring-[#528BCA]/25 shadow-xs'
-                      : 'bg-[#FDFCF8] border-[#D4DFD9] hover:bg-[#F2F5F3]'
+                      ? 'bg-[#DCE8F7]/75 ring-2 ring-[#528BCA]/45'
+                      : 'bg-white dark:bg-[#1A201D]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -682,11 +716,11 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                       className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
                       style={{ backgroundColor: style.bar }}
                     />
-                    <span className="text-[11px] font-mono text-[#4F5E57]">≥ {minPts} pts</span>
+                    <span className="text-[11px] tabular-nums text-[#4F5E57]">≥ {minPts} pts</span>
                   </div>
                   <div className="mt-2 flex items-baseline gap-2">
                     <span className="font-heading text-2xl font-bold text-[#1B2420]">{count}</span>
-                    <span className="text-xs font-mono text-[#4F5E57]">{validPct}% valid</span>
+                    <span className="text-xs tabular-nums text-[#4F5E57]">{validPct}% valid</span>
                   </div>
                   <div className="mt-1 text-xs font-semibold text-[#1B2420] leading-snug break-words">
                     {tier}
@@ -711,19 +745,19 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                       hideNulls: prev.tier === NULL_SENTINEL ? prev.hideNulls : false,
                     }))
                   }
-                  className={`text-left p-4 rounded-3xl border transition-all cursor-pointer ${
+                  className={`text-left p-5 rounded-3xl border-0 shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md cursor-pointer ${
                     isSelected
-                      ? 'bg-[#DCE8F7]/75 border-[#528BCA] ring-2 ring-[#528BCA]/25 shadow-xs'
-                      : 'bg-[#F2F5F3]/80 border-[#D4DFD9] hover:bg-[#E7ECE9]'
+                      ? 'bg-[#DCE8F7]/75 ring-2 ring-[#528BCA]/45'
+                      : 'bg-[#F2F5F3] dark:bg-[#222926]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#9BA8A2] shrink-0" />
-                    <span className="text-[11px] font-mono text-[#4F5E57]">&lt; 2 dims</span>
+                    <span className="text-[11px] tabular-nums text-[#4F5E57]">&lt; 2 dims</span>
                   </div>
                   <div className="mt-2 flex items-baseline gap-2">
                     <span className="font-heading text-2xl font-bold text-[#1B2420]">{nullCount}</span>
-                    <span className="text-xs font-mono text-[#4F5E57]">{pct}% of all</span>
+                    <span className="text-xs tabular-nums text-[#4F5E57]">{pct}% of all</span>
                   </div>
                   <div className="mt-1 text-xs font-semibold text-[#4F5E57] leading-snug">
                     {NULL_TIER_LABEL}
@@ -734,19 +768,35 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
           </div>
 
           {/* Interactive Slicer Bar */}
-          <div className="bg-[#F2F5F3] rounded-3xl border border-[#D4DFD9] p-4 space-y-3">
+          <div className="border-0 bg-[#F2F5F3] dark:bg-[#222926] rounded-3xl shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Filter className="w-4 h-4 text-[#528BCA]" />
-                <span className="text-xs font-bold uppercase tracking-wider text-[#1B2420]">
+                <span className="font-heading text-sm font-semibold tracking-tight text-[#1E293B]">
                   Interactive Slicers
                 </span>
-                <span className="text-xs font-mono text-[#4F5E57]">
+                <span className="text-[13px] font-normal text-[#64748B] tabular-nums">
                   Showing {filteredRows.length} of {allComputedRows.length} interviews
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {activeBreakdownPill && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#EEF4FB] text-[#234B78] border-0 shadow-[0_1px_4px_rgba(30,36,33,0.04)]">
+                    <span>
+                      Filtered by: <strong className="font-bold">{activeBreakdownPill.label}</strong>{' '}
+                      <span className="text-[#528BCA]">[{activeBreakdownPill.tag}]</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={activeBreakdownPill.onClear}
+                      aria-label={`Clear ${activeBreakdownPill.label} filter`}
+                      className="p-0.5 rounded-full hover:bg-[#DCE8F7] text-[#234B78] cursor-pointer transition-colors"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => setSlicers((prev) => ({ ...prev, hideNulls: !prev.hideNulls }))}
@@ -867,24 +917,60 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
             </div>
           </div>
 
-          {/* Formula Tier Distribution Bar Chart */}
-          <HorizontalBarCard
-            title={`${activeFormula.name} · Tier Distribution`}
-            subtitle="Click any tier bar to cross-filter the ADKOTM charts and Evaluation Matrix below"
-            distribution={tierDistribution}
-            activeFilterKey={slicers.tier}
-            onSelectBar={(key) => setSlicers((prev) => ({ ...prev, tier: key }))}
-            defaultBarColor="#528BCA"
-          />
+          {/* Primary 2/3 Rounded-Bar Chart + 1/3 Organic Pebble Quick-Filter / Formula Callout */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div className="lg:col-span-2">
+              <RoundedBarChart
+                title={`${activeFormula.name} · Tier Distribution`}
+                subtitle="Click any 12px-radius bar to cross-filter the ADKOTM charts and Decision Matrix below."
+                revealKey={step4RevealKey}
+                data={tierDistribution.items.map((d, idx) => ({
+                  key: d.valueKey,
+                  label: d.label,
+                  value: d.count,
+                  interviewCount: d.count,
+                  percentage: d.isNull ? d.totalPct : d.validPct,
+                  color: d.color || TIER_PALETTE[idx % TIER_PALETTE.length].bar,
+                }))}
+                activeKey={slicers.tier}
+                onSelectBar={(key) => setSlicers((prev) => ({ ...prev, tier: key }))}
+                valueSuffix=" interviews"
+              />
+            </div>
+
+            <div ref={avgRevealRef} className="flex flex-col">
+              <PebbleCalloutCard
+                badge={`${activeFormula.code} · Active Model`}
+              title={`Avg Score: ${(() => {
+                const scored = filteredRows.filter((r) => typeof r.evaluation.score === 'number');
+                if (scored.length === 0) return '—';
+                const avg = Math.round(
+                  scored.reduce((s, r) => s + (r.evaluation.score ?? 0), 0) / scored.length
+                );
+                return `${lerpInt(avg, step4Progress)} / 100`;
+              })()}`}
+              description={`Evaluating ${filteredRows.length} of ${allComputedRows.length} verified interviews across ${activeFormula.dimensions.join(', ')}. Search signals below or customize formula weights.`}
+              inputPlaceholder="Quick-filter participant or signal..."
+              inputValue={slicers.search}
+              onInputChange={(val) => setSlicers((prev) => ({ ...prev, search: val }))}
+              ctaLabel="Configure"
+              onCtaClick={() => {
+                setFormulaToEdit(activeFormula);
+                setIsFormulaModalOpen(true);
+              }}
+              tone="warm"
+            />
+            </div>
+          </div>
 
           {/* Formula-Driven ADKOTM Category Breakdowns (live-reactive to Step 4 slicers) */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h3 className="font-heading text-sm font-bold uppercase tracking-wider text-[#4F5E57]">
+                <h3 className="font-heading text-base font-semibold tracking-tight text-[#1E293B]">
                   ADKOTM Category Breakdowns
                 </h3>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-[#DCE8F7] text-[#234B78] border border-[#A7C6EA]">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-normal tabular-nums bg-[#DCE8F7] text-[#234B78] border border-[#A7C6EA]">
                   {showAllCategories
                     ? 'Showing all 6 ADKOTM categories'
                     : `Showing ${activeFormula.dimensions.length} formula driver${
@@ -915,43 +1001,35 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                   </span>
                 </button>
 
-                <div className="inline-flex items-center rounded-full bg-[#F2F5F3] p-0.5 border border-[#D4DFD9]">
-                  <button
-                    type="button"
-                    onClick={() => setShowAllCategories(false)}
-                    className={`px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
-                      !showAllCategories
-                        ? 'bg-[#528BCA] text-white shadow-2xs'
-                        : 'text-[#4F5E57] hover:text-[#1B2420]'
-                    }`}
-                  >
-                    Formula Drivers Only
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowAllCategories(true)}
-                    className={`px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
-                      showAllCategories
-                        ? 'bg-[#528BCA] text-white shadow-2xs'
-                        : 'text-[#4F5E57] hover:text-[#1B2420]'
-                    }`}
-                  >
-                    All 6 Categories
-                  </button>
-                </div>
+                <SlidingPillTabs
+                  ariaLabel="Step 4 ADKOTM category scope"
+                  size="xs"
+                  value={showAllCategories ? 'all' : 'drivers'}
+                  onChange={(val) => setShowAllCategories(val === 'all')}
+                  items={[
+                    { value: 'drivers', label: 'Formula Drivers Only' },
+                    { value: 'all', label: 'All 6 Categories' },
+                  ]}
+                />
               </div>
             </div>
 
-            <AdkotmCategoryChartsGrid
-              records={filteredInterviewRecords}
-              totalRecords={filteredInterviewRecords.length}
+            <Step4ScoreDriverGrid
+              allComputedRows={allComputedRows}
+              filteredRows={filteredRows}
+              filteredRecords={filteredInterviewRecords}
+              activeFormula={activeFormula}
               dimensions={visibleDimensions}
+              selectedTier={slicers.tier}
               onSelectItem={handleSelectAdkotmChartItem}
             />
           </div>
 
           {/* Evaluation Matrix Table */}
-          <div className="bg-[#FDFCF8] rounded-3xl border border-[#D4DFD9] overflow-hidden shadow-2xs">
+          <div
+            ref={matrixRevealRef}
+            className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl overflow-hidden shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]"
+          >
             <div className="px-5 py-4 border-b border-[#E0E7E3] bg-[#F2F5F3]/70 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-heading text-base font-bold text-[#1B2420]">
@@ -979,7 +1057,7 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#F2F5F3] border-b border-[#E0E7E3] text-[11px] font-bold uppercase tracking-wider text-[#4F5E57]">
+                  <tr className="bg-[#F2F5F3] border-b border-[#E2E6E4] font-heading text-xs font-semibold text-[#64748B]">
                     <th className="py-3 px-4 min-w-[210px]">Participant</th>
                     <th className="py-3 px-3 min-w-[165px]">Venue [IL]</th>
                     <th className="py-3 px-3 min-w-[210px]">Verified Coded Inputs</th>
@@ -996,12 +1074,17 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                       </td>
                     </tr>
                   ) : (
-                    filteredRows.map((row) => {
+                    filteredRows.map((row, rowIdx) => {
                       const tierStyle = getTierStyle(row.tier);
+                      const rowP = step4RowProgress(rowIdx);
                       return (
                         <tr
                           key={row.record.id}
                           onClick={() => setEvidenceRowId(row.record.id)}
+                          style={{
+                            opacity: rowP,
+                            transform: `translate3d(0, ${(1 - rowP) * 4}px, 0)`,
+                          }}
                           className="hover:bg-[#DCE8F7]/30 transition-colors cursor-pointer align-top"
                         >
                           {/* Full Participant Name (no clipping) */}
@@ -1023,7 +1106,7 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                                 {row.signals.IL}
                               </span>
                             ) : (
-                              <span className="inline-flex px-2 py-0.5 rounded-full font-mono text-[11px] bg-[#F2F5F3] text-[#5C6B64] border border-[#E0E7E3]">
+                              <span className="inline-flex px-2 py-0.5 rounded-full tabular-nums text-[11px] bg-[#F2F5F3] text-[#5C6B64] border border-[#E0E7E3]">
                                 null
                               </span>
                             )}
@@ -1047,7 +1130,7 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                                       : 'bg-[#F2F5F3] text-[#7A8881] border-[#E7ECE9]'
                                   }`}
                                 >
-                                  <span className="font-mono font-bold text-[#528BCA]">{k}:</span>
+                                  <span className="tabular-nums font-bold text-[#528BCA]">{k}:</span>
                                   <span className="break-words">{v || 'null'}</span>
                                 </span>
                               ))}
@@ -1068,7 +1151,7 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                                 {row.tier || NULL_TIER_LABEL}
                               </span>
                               <div className="flex items-center gap-1.5">
-                                <span className="font-mono text-[11px] font-bold text-[#1B2420]">
+                                <span className="tabular-nums text-[11px] font-bold text-[#1B2420]">
                                   {row.totalScore}/{row.maxScore} pts
                                 </span>
                                 {row.evaluation.isManualOverride && (
@@ -1088,7 +1171,7 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                                 return (
                                   <span
                                     key={d.dimension}
-                                    className="inline-flex items-center px-2 py-0.5 rounded-md font-mono text-[11px] border"
+                                    className="inline-flex items-center px-2 py-0.5 rounded-md tabular-nums text-[11px] border"
                                     style={
                                       d.stated
                                         ? { backgroundColor: c.bg, color: c.text, borderColor: c.border }
@@ -1177,7 +1260,7 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
           onClick={() => setEvidenceRowId(null)}
         >
           <div
-            className="w-full max-w-xl bg-[#FDFCF8] h-full shadow-2xl border-l border-[#D4DFD9] flex flex-col animate-in slide-in-from-right duration-200"
+            className="w-full max-w-xl border-0 bg-white dark:bg-[#1A201D] h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Drawer Header */}
@@ -1207,7 +1290,7 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
             {/* Drawer Content */}
             <div className="p-6 overflow-y-auto flex-1 space-y-5">
               {/* Score Summary Card */}
-              <div className="p-4 rounded-2xl bg-[#F2F5F3] border border-[#D4DFD9] space-y-3">
+              <div className="p-4 rounded-2xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#4F5E57]">
                     Formula Score Breakdown
@@ -1232,10 +1315,10 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                       <div key={d.dimension} className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-semibold text-[#1B2420]">
-                            <span className="font-mono text-[#528BCA] mr-1">[{d.dimension}]</span>
+                            <span className="tabular-nums text-[#528BCA] mr-1">[{d.dimension}]</span>
                             {d.summary || 'Unstated (null)'}
                           </span>
-                          <span className="font-mono font-bold text-[#1B2420] shrink-0 ml-2">
+                          <span className="tabular-nums font-bold text-[#1B2420] shrink-0 ml-2">
                             {d.earned}/{d.weight}
                           </span>
                         </div>
@@ -1260,14 +1343,14 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                   <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-[#4F5E57]">
                     Linked Verbatim Transcript Evidence
                   </h4>
-                  <span className="text-xs font-mono text-[#4F5E57]">
+                  <span className="text-xs tabular-nums text-[#4F5E57]">
                     {activeEvidenceRow.verbatimEvidence.length} quote
                     {activeEvidenceRow.verbatimEvidence.length === 1 ? '' : 's'}
                   </span>
                 </div>
 
                 {activeEvidenceRow.verbatimEvidence.length === 0 ? (
-                  <div className="p-4 rounded-2xl bg-[#F2F5F3] border border-dashed border-[#D4DFD9] text-xs text-[#4F5E57]">
+                  <div className="p-4 rounded-2xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] text-xs text-[#4F5E57]">
                     No coded verbatim spans attached yet. Click &ldquo;Edit Coded Values&rdquo; or review spans in Step 3.
                   </div>
                 ) : (
@@ -1277,10 +1360,10 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                       return (
                         <div
                           key={`${item.dimension}-${idx}`}
-                          className="p-4 rounded-2xl bg-[#FDFCF8] border border-[#D4DFD9] space-y-2"
+                          className="p-4 rounded-2xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] space-y-2"
                         >
                           <span
-                            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border"
+                            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] tabular-nums font-bold border"
                             style={{
                               backgroundColor: c.bg,
                               color: c.text,
@@ -1336,7 +1419,7 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
           onClick={() => setOverrideRow(null)}
         >
           <div
-            className="bg-[#FDFCF8] rounded-3xl border border-[#D4DFD9] shadow-studio w-full max-w-md p-6 space-y-4"
+            className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] w-full max-w-md p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">

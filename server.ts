@@ -844,20 +844,33 @@ async function runAdkotmDecodeWithGemini(
   const prompt = `You are a rigorous qualitative research decoder for a nutrition empathy study using the ADKOTM taxonomy.
 Analyze the cleaned interview transcript below and extract structured parameters into the JSON schema.
 
-STRICT GROUNDING & ANALYTICAL CODE RULES:
+STRICT GROUNDING, GRANULAR PHRASE-LEVEL SPANS & ATOMIC CARD RULES:
 1. For every parameter, return { "code", "evidence_quote", "confidence", "status", "reasoning" }.
 2. Initial AI extractions must always set "status": "STAGED".
-3. "code" MUST be a concise, standardized analytical label (e.g. "Daily morning probiotic routine", "Selective eater; prefers yogurt and fruits", "Probiotic Drinks", "Mum"), NEVER a raw copy-pasted conversational transcript fragment.
+3. "code" MUST be a concise, standardized analytical label (e.g. "Daily morning probiotic routine", "Selective eater; prefers yogurt and fruits", "Probiotics", "Vegetables", "Mum"), NEVER a raw copy-pasted conversational transcript fragment.
 4. "evidence_quote" MUST be an exact verbatim substring copied directly from the TRANSCRIPT below that justifies "code".
-5. If the transcript has NO direct textual support for a parameter, you MUST set:
+5. STRICT QUOTE-SCOPED GROUNDING, GRANULAR SPANS & ATOMIC CARDS (ZERO LEAKAGE, ZERO DUPLICATE BLOAT):
+   - **STRICT QUOTE-SCOPED GROUNDING**: A card's "code" may ONLY describe facts explicitly present inside THAT card's own "evidence_quote" span — NEVER pull entities, brands, or habits from earlier or later sentences (e.g., NEVER write "Probiotics; Amway products" when evidence_quote is only "one dose of probiotics.").
+   - **NO SEMICOLON OR MULTI-HABIT BUNDLING**: Each card MUST represent ONE single, atomic concept — NEVER merge multiple habits, times, or frequencies with semicolons (;) or parentheticals (e.g., NEVER "Morning; every meal" or "Daily (one dose); every meal (vegetables)"). Pick the single most salient atomic value ("Morning", "Daily", "Probiotics", "Vegetables", "Amway") with its exact contiguous quote (NEVER truncate quotes with "...").
+   - **NO REDUNDANT SAME-DIMENSION DUPLICATES**: Do NOT emit multiple overlapping Object (O) cards (e.g. "productsPurchased", "productCategory", "foodProducts", "supplementProducts") for the same phrase. Pick the single best canonical field for each phrase:
+     * "supplementProducts" (O): specific supplement/probiotic phrase (1–5 words, e.g. code: "Probiotics", evidence_quote: "dose of probiotics")
+     * "foodProducts" (O): specific whole food/dairy/produce phrase (1–5 words, e.g. code: "Vegetables", evidence_quote: "vegetables")
+     * "brandPreferences" [PP1] (O): specific brand name phrase (e.g. code: "Amway", evidence_quote: "Amway")
+   - **ACTIVITIES (A) / TIMING (T) / KNOWLEDGE (K) / DEMOGRAPHICS (D)**:
+     * Capture ONLY the exact behavioral, temporal, knowledge, or demographic clause that expresses that single concept (e.g. "dailyRoutine" [A]: evidence_quote: "i take one in the morning. one dose of probiotics."; "foodConsumptionBehaviour" [A]: evidence_quote: "when i eat alone, i make sure to have vegetables.").
+     * Actively capture **Brand (PP1)** mentions (e.g. "Amway", "Yakult", "Vitagen", "Bio Gaia") and **Knowledge (K)** statements about brands/products/gut health (e.g. "Amway has many products." -> "awarenessOnGutHealth" or "perception").
+   - **CROSS-DIMENSION OVERLAPS ARE ENCOURAGED**: Tight Object (O) phrases (e.g. "dose of probiotics", "vegetables") SHOULD nest inside broader Activity (A) / Timing (T) / Knowledge (K) clauses. The review workspace renders cross-dimension overlaps cleanly.
+6. If the transcript has NO direct textual support for a parameter, you MUST set:
    "code": null, "evidence_quote": null, "confidence": "NULL", "status": "STAGED", "reasoning": null.
    NEVER guess or invent unstated facts.
-6. Set "confidence" to "HIGH" when explicitly stated, or "REVIEW_NEEDED" when the phrasing is subtle, indirect, or ambiguous even though a quote exists.
-7. CRITICAL SEPARATION:
+7. Set "confidence" to "HIGH" when explicitly stated, or "REVIEW_NEEDED" when the phrasing is subtle, indirect, or ambiguous even though a quote exists.
+8. CRITICAL SEPARATION:
    - "residentialLocation" [RL] (D): STRICTLY where the participant LIVES (e.g. "Kepong", "Shah Alam", "Ampang"). NEVER use the interview mall/store venue!
    - "interviewLocation" [IL] (M): Field retail venue where the interview took place if spoken; if unstated in speech, leave null (server will check filename/session metadata).
-   - "productsPurchased" [PP] (O): Standardized macro-category ("Probiotic Drinks", "Yogurt Products", "Dietary Supplements", "Fruits & Vegetables", "Dairy & Functional Milks", etc.).
-   - "brandPreferences" [PP1] (O): Specific brand names mentioned (e.g. "Yakult, Vitagen, Bio Gaia, Amway, Epicode, Sunglo, Emmi, Farmers Union, Fernleaf, Karihome").
+   - "productsPurchased" [PP] (O): Standardized macro-category ("Probiotic Drinks", "Yogurt Products", "Dietary Supplements", "Fruits & Vegetables", "Dairy & Functional Milks", etc.) with a tight product phrase quote.
+   - "supplementProducts" (O): Specific supplement/probiotic product phrase only (e.g. "Probiotics", "Bio Gaia drops") with a tight 1–5 word quote.
+   - "foodProducts" (O): Specific whole food/dairy/produce item phrase only (e.g. "Vegetables", "Greek yogurt", "Papaya") with a tight 1–5 word quote — keep separate from "supplementProducts".
+   - "brandPreferences" [PP1] (O): Specific brand names mentioned (e.g. "Yakult, Vitagen, Bio Gaia, Amway, Epicode, Sunglo, Emmi, Farmers Union, Fernleaf, Karihome") with tight brand phrase quotes.
    - "familyRole" [FR] (D): Strictly "Mum", "Dad", or "Elderly" if stated.
    - "awarenessLevel" (K): Strictly "Aware" or "Not Aware" if gut health awareness is discussed, else null.
 ${rulesBlock}
@@ -1924,119 +1937,184 @@ app.post('/api/analytics/empathy-summary', (req: Request, res: Response) => {
 });
 
 /**
- * AI Assistant Chat & Analytics Copilot
- * Uses gemini-3.8-flash to answer questions, generate charts (pie, bar, histogram, map, line),
- * and create custom formulas on the fly.
+/**
+ * Client-Side RAG Embedding Endpoint (Gemini text-embedding-004)
+ * Returns dense vector embeddings for transcript chunks and user queries.
+ */
+app.post('/api/ai-assistant/embed', async (req: Request, res: Response) => {
+  try {
+    const { texts = [] } = req.body;
+    if (!Array.isArray(texts) || texts.length === 0) {
+      return res.status(400).json({ error: 'Missing texts array for embedding' });
+    }
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(500).json({ error: 'GEMINI_API_KEY is not configured' });
+    }
+
+    const capped = texts.slice(0, 40).map((t: any) => String(t || '').slice(0, 800));
+    const embedRes: any = await ai.models.embedContent({
+      model: 'text-embedding-004',
+      contents: capped,
+    });
+
+    const vectors: number[][] = Array.isArray(embedRes?.embeddings)
+      ? embedRes.embeddings.map((e: any) => (Array.isArray(e?.values) ? e.values : []))
+      : embedRes?.embedding?.values
+      ? [embedRes.embedding.values]
+      : [];
+
+    return res.json({ success: true, embeddings: vectors });
+  } catch (err: any) {
+    console.warn('[RAG Embed] text-embedding-004 unavailable, client will use BM25:', err?.message || err);
+    return res.status(503).json({ success: false, error: err?.message || 'Embedding unavailable' });
+  }
+});
+
+/**
+ * AI Assistant Chat & Product-Development RAG Analyst
+ * Uses gemini-3-flash-preview with automatic fallback to gemini-2.5-flash on 404/429/error.
  */
 app.post('/api/ai-assistant/chat', async (req: Request, res: Response) => {
   try {
-    const { message, records = [], history = [] } = req.body;
+    const {
+      message,
+      records = [],
+      history = [],
+      datasetSnapshot = null,
+      ragPassages = [],
+    } = req.body;
 
     if (!message || typeof message !== 'string') {
       return res.status(400).json({ error: 'Missing message string' });
     }
 
     if (!process.env.GEMINI_API_KEY) {
-      return res.status(500).json({ error: 'GEMINI_API_KEY is not configured on the server. Add GEMINI_API_KEY=... to your local .env file and restart the dev server.' });
+      return res.status(500).json({
+        error:
+          'GEMINI_API_KEY is not configured on the server. Add GEMINI_API_KEY=... to your local .env file and restart the dev server.',
+      });
     }
 
-    const eligibleRecords = Array.isArray(records) ? records.filter((r: any) => isHumanVerifiedRecord(r)) : [];
+    const verifiedRecords = Array.isArray(records)
+      ? records.filter((r: any) => isHumanVerifiedRecord(r))
+      : [];
+    const totalEligible = Array.isArray(records) ? records.length : 0;
 
-    // Build condensed dataset context
-    const datasetSummary = eligibleRecords.map((r: any, idx: number) => {
-      const dec = r.adkotmDecode;
-      return {
-        id: r.id || `P${idx + 1}`,
-        fileName: r.fileName,
-        familyRole: dec?.demographic?.familyRole || dec?.postAnalysisCodes?.FR || 'null',
-        age: dec?.demographic?.age || 'null',
-        district: dec?.demographic?.residentialDistrict || dec?.demographic?.residentialLocation || dec?.postAnalysisCodes?.RL || 'null',
-        educationLevel: dec?.demographic?.educationLevel || 'null',
-        spendingPower: r.spendingPower?.spendingPowerTier || 'null',
-        gutAwareness: dec?.knowledge?.awarenessLevel || dec?.knowledge?.awarenessOnGutHealth || 'null',
-        understanding: dec?.knowledge?.understandingSummary || 'null',
-        solutions: dec?.objects?.actionsToSolve || [],
-        supplements: dec?.objects?.supplementProducts || [],
-        foodProducts: dec?.objects?.foodProducts || [],
-        brands: dec?.objects?.brandPreferences || dec?.postAnalysisCodes?.PP1 || 'null',
-        interviewLocation: dec?.metadata?.interviewLocation || dec?.postAnalysisCodes?.IL || 'null',
+    // Fallback condensed snapshot if client did not send one
+    const effectiveSnapshot =
+      datasetSnapshot || {
+        totalEligibleInterviews: totalEligible,
+        totalVerifiedInterviews: verifiedRecords.length,
+        totalDraftOrUnverifiedInterviews: Math.max(0, totalEligible - verifiedRecords.length),
+        interviews: verifiedRecords.map((r: any, idx: number) => ({
+          interviewId: r.id || `P${idx + 1}`,
+          fileName: r.fileName,
+          familyRole: r.adkotmDecode?.demographic?.familyRole || r.adkotmDecode?.postAnalysisCodes?.FR || null,
+          residentialLocation: r.adkotmDecode?.demographic?.residentialLocation || r.adkotmDecode?.postAnalysisCodes?.RL || null,
+          awarenessLevel: r.adkotmDecode?.knowledge?.awarenessLevel || null,
+          productsPurchased: r.adkotmDecode?.objects?.productsPurchased || r.adkotmDecode?.postAnalysisCodes?.PP || null,
+          brands: r.adkotmDecode?.objects?.brandPreferences || r.adkotmDecode?.postAnalysisCodes?.PP1 || null,
+          spendingPowerTier: r.spendingPower?.spendingPowerTier || null,
+        })),
       };
-    });
 
-    const prompt = `You are the Nutrition Empathy Study Copilot and Analytics Assistant.
-You assist qualitative researchers analyzing interview recordings with parents, mummies, and elderly consumers in Malaysia (Klang Valley / Selangor / KL).
+    const recentHistoryText = Array.isArray(history) && history.length > 0
+      ? history
+          .slice(-6)
+          .map((h: any) => `${h.sender === 'user' ? 'User' : 'Analyst'}: ${String(h.text || '').slice(0, 320)}`)
+          .join('\n')
+      : 'None';
 
-CURRENT DATASET SUMMARY (${datasetSummary.length} participants):
-${JSON.stringify(datasetSummary, null, 2)}
+    const prompt = `You are a senior qualitative empathy & food-product development analyst for HaruPlate Malaysia (Pealet Sdn. Bhd.).
+You synthesize verified Malaysian family eating habits, gut-health awareness, pain points, brand/product preferences, and purchase triggers into actionable product concepts, positioning, and Step 4 decision-matrix formulas.
+
+EXACT DETERMINISTIC DATASET SNAPSHOT (HUMAN VERIFIED ONLY — DO NOT HALLUCINATE OR INVENT NUMBERS):
+${JSON.stringify(effectiveSnapshot, null, 2)}
+
+TOP RETRIEVED VERBATIM TRANSCRIPT & CODE PASSAGES (RAG EVIDENCE):
+${JSON.stringify(Array.isArray(ragPassages) ? ragPassages.slice(0, 12) : [], null, 2)}
+
+RECENT CONVERSATION CONTEXT:
+${recentHistoryText}
 
 USER REQUEST:
 "${message}"
 
-INSTRUCTIONS:
-1. Provide a direct, empathetic, and insight-rich conversational response answering the user's specific request using the actual participants' data.
-2. If the user asks for a chart, visualization, distribution, comparison, or breakdown (e.g., pie chart, bar chart, histogram, graph, map):
-   - You MUST generate a "chartSpec" object in the JSON with:
-     * type: "pie" | "bar" | "histogram" | "line" | "map"
-     * title: clear descriptive title
-     * description: key insight or takeaway
-     * data: array of objects { label: string, value: number, secondaryValue?: number, color?: string, category?: string }
-     * xAxisLabel: optional label for X axis
-     * yAxisLabel: optional label for Y axis
-3. If the user asks to add or create a new analytics formula or cross-analysis (e.g., "Add formula for Brand Loyalty", "Create an index for Health Proactivity"):
-   - You MUST generate a "suggestedFormula" object in the JSON:
-     * id: unique slug (e.g. "child_nutrition_risk")
-     * name: formula title (e.g. "Child Nutrition Risk Score")
-     * code: dimensional formula (e.g. "D + K + O")
-     * analysisCodes: specific codes (e.g. "Age + AW + PP")
-     * dimensions: array of dimension letters ["D", "K", "O"]
-     * description: comprehensive qualitative rationale
-     * outputTiers: e.g. ["High Risk", "Moderate Attention", "Balanced / Healthy"]
-     * evaluationRules: clear logic how tiers are assigned
-4. If no chart or formula is requested, set chartSpec and suggestedFormula to null.
-5. Zero guessing rule: Only report what exists in the data. If a dimension is null, note it factually.
+STRICT ANALYTICAL & GROUNDING RULES:
+1. **EXACT PERCENTAGES & ZERO HALLUCINATION**:
+   - Every count and percentage MUST come strictly from the DETERMINISTIC DATASET SNAPSHOT above.
+   - Always show exact verifiable math in your reply (e.g., "7 of 10 verified interviews = 70.0%") and cite the exact matching interview filenames.
+   - Clearly distinguish "Human Verified" interviews (${effectiveSnapshot.totalVerifiedInterviews}) from unverified "Copilot Draft" interviews (${effectiveSnapshot.totalDraftOrUnverifiedInterviews || 0}). If totalVerifiedInterviews is 0, state clearly that no interviews are Human Verified yet and reference draft passages cautiously.
+2. **CHARTS (NO 3D OR PIE CHARTS)**:
+   - If the user asks for a chart, visual comparison, distribution, or breakdown, return "chartSpec" using ONLY:
+     * type: "horizontal_bar" | "stacked_bar" | "bar" (NEVER "pie" or 3D)
+     * title, description, xAxisLabel, yAxisLabel
+     * data: array of { label, value, secondaryValue?, percentage?, color?, matchingFiles? } computed strictly from the verified snapshot!
+     * Use HaruPlate 4-pebble hex accents only: "#528BCA" (cornflower blue), "#4FA896" (mint green), "#E5B822" (sunburst yellow), "#7C8CE0" (indigo), "#D97A75" (coral).
+3. **TRACEABLE TABLES**:
+   - When comparing habits, brands, or segments across interviews, you may return "tableSpec": { "title": "...", "description": "...", "columns": ["..."], "rows": [["..."]] } with exact verified counts/percentages and filenames.
+4. **STEP 4 FORMULAS**:
+   - If the user asks to create, build, or add a Step 4 formula / decision-matrix index (e.g., product-fit, health proactivity, spending power):
+     * Return "suggestedFormula": {
+         "id": "unique_slug",
+         "name": "Formula Name",
+         "code": "K + O + A",
+         "analysisCodes": "AW + PP + Routine",
+         "dimensions": ["K", "O", "A"],
+         "description": "Clear product-development rationale...",
+         "outputTiers": ["High Fit", "Moderate Fit", "Low Fit"],
+         "weights": { "K": 40, "O": 35, "A": 25 },
+         "tierThresholds": [75, 45, 0],
+         "evaluationRules": "Exact scoring rubric...",
+         "isCustom": true
+       }
+     * Weights across chosen dimensions MUST sum to 100.
+5. Set chartSpec, tableSpec, and suggestedFormula to null if not requested.
 
-Return ONLY a valid JSON object matching this schema:
+Return ONLY valid JSON:
 {
-  "reply": "Clear, markdown-formatted conversational answer summarizing the findings...",
-  "chartSpec": null or {
-    "type": "pie",
-    "title": "Gut Health Awareness: Mummy vs Elderly",
-    "description": "Comparison of conscious awareness between demographic segments",
-    "data": [
-      { "label": "Mummy - Aware", "value": 8, "color": "#10b981" },
-      { "label": "Mummy - Not Aware", "value": 3, "color": "#f59e0b" },
-      { "label": "Elderly - Aware", "value": 2, "color": "#3b82f6" },
-      { "label": "Elderly - Not Aware", "value": 6, "color": "#ef4444" }
-    ],
-    "xAxisLabel": "Segment & Awareness Status",
-    "yAxisLabel": "Participant Count"
-  },
-  "suggestedFormula": null or {
-    "id": "formula_id",
-    "name": "Formula Name",
-    "code": "A + D + K",
-    "analysisCodes": "FR + AW",
-    "dimensions": ["A", "D", "K"],
-    "description": "Formula description...",
-    "outputTiers": ["High", "Medium", "Low"],
-    "evaluationRules": "Rule description..."
-  }
+  "reply": "Insightful, structured markdown response grounded in exact counts, percentages, and verbatim participant quotes...",
+  "chartSpec": null,
+  "tableSpec": null,
+  "suggestedFormula": null
 }`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.1-flash-lite',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-      },
-    });
+    const candidateModels = ['gemini-3-flash-preview', 'gemini-2.5-flash'];
+    let responseText = '';
+    let modelUsed = candidateModels[0];
+    let lastError: any = null;
 
-    const parsed = JSON.parse(response.text || '{}');
+    for (const modelName of candidateModels) {
+      try {
+        const response = await ai.models.generateContent({
+          model: modelName,
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json',
+          },
+        });
+        responseText = response.text || '';
+        modelUsed = modelName;
+        break;
+      } catch (err: any) {
+        lastError = err;
+        const errStatus = extractUpstreamErrorStatus(err);
+        console.warn(`[AI Copilot] ${modelName} failed (${errStatus}), attempting fallback:`, err?.message || err);
+      }
+    }
+
+    if (!responseText) {
+      throw lastError || new Error('All Gemini Copilot models failed to respond.');
+    }
+
+    const parsed = parseJsonResponseText(responseText) || {};
 
     return res.json({
       success: true,
       reply: parsed.reply || 'Analysis complete.',
+      modelUsed,
       chartSpec: parsed.chartSpec || null,
+      tableSpec: parsed.tableSpec || null,
       suggestedFormula: parsed.suggestedFormula || null,
       timestamp: new Date().toISOString(),
     });

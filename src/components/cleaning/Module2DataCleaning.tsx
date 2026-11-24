@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Sparkles,
   CheckCircle2,
   AlertCircle,
   Loader2,
@@ -29,6 +28,7 @@ import {
   translateTranscriptToEnglish,
 } from '../../lib/textCleaning';
 import { isAnalysisEligibleRecord } from '../../lib/recordEligibility';
+import { AssistantIcon } from '../AssistantIcon';
 
 interface Module2DataCleaningProps {
   records: InterviewRecord[];
@@ -400,24 +400,24 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
     : 0;
 
   return (
-    <div className="space-y-5">
-      {/* Step 2 Summary Bar */}
-      {!isAllCleaned ? (
-        <div className="bg-white border border-[#EAE6DF] rounded-3xl px-5 sm:px-6 py-4 sm:py-5 shadow-studio flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-[#F2FBF8] border border-[#96D6C7] text-[#1E4D42] flex items-center justify-center shrink-0">
-              <Sparkles className="w-5 h-5" />
+    <div className="space-y-6">
+      {/* Step 2 Top Instruction Card (matches Step 1 baseline) */}
+      <div className="bg-[#F2F5F3] rounded-[32px] p-5 sm:p-7 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-[#DDF3ED] text-[#4FA896] flex items-center justify-center shrink-0">
+              <AssistantIcon className="w-6 h-6" />
             </div>
             <div>
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h2 className="text-xl sm:text-2xl font-bold text-[#292524] tracking-[-0.02em]">
+              <div className="flex items-center gap-3 flex-wrap">
+                <h2 className="font-heading text-2xl sm:text-[32px] leading-tight font-medium text-[#1C1B1F] tracking-[-0.01em]">
                   Step 2: Clean Text
                 </h2>
-                <span className="px-3 py-0.5 rounded-full text-[13px] text-[#57534E] font-semibold bg-[#F7F5F0] border border-[#EAE6DF] tabular-nums">
-                  {cleanedRecords.length} of {eligibleRecords.length} transcripts cleaned
+                <span className="px-3.5 py-1 rounded-full text-xs font-medium text-[#133830] bg-[#DDF3ED] tabular-nums">
+                  {cleanedRecords.length} of {eligibleRecords.length} cleaned
                 </span>
               </div>
-              <p className="text-base text-[#57534E] mt-1.5 max-w-2xl leading-relaxed">
+              <p className="text-base text-[#444846] mt-1.5 max-w-2xl leading-relaxed">
                 Translate speech to English, strip interviewer turns, questions, noise, fillers, and phatics while preserving proper names and original participant phrasing.
               </p>
             </div>
@@ -429,7 +429,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                 type="button"
                 disabled={isBatchCleaning || cleaningId !== null || eligibleRecords.length === 0}
                 onClick={() => handleBatchClean(false)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-[#528BCA] hover:bg-[#3F78B5] disabled:opacity-50 text-white shadow-xs cursor-pointer transition-all whitespace-nowrap shrink-0"
+                className="md3-btn-primary inline-flex items-center gap-2 px-6 py-2.5 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 {isBatchCleaning ? (
                   <>
@@ -440,7 +440,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-4 h-4" />
+                    <AssistantIcon className="w-4 h-4" />
                     <span className="tabular-nums">Clean All ({pendingCount})</span>
                   </>
                 )}
@@ -448,17 +448,23 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
             </div>
           )}
         </div>
-      ) : (
-        <div className="bg-[#F2FBF8] border border-[#96D6C7] rounded-3xl px-5 sm:px-6 py-4 sm:py-5 shadow-studio flex flex-col sm:flex-row items-center justify-between gap-4">
+      </div>
+
+      {/* Step 2 Completion Status Card */}
+      {isAllCleaned && (
+        <div className="bg-[#DDF3ED] rounded-[32px] p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
           <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-full bg-[#96D6C7] text-[#1E4D42] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-full bg-[#4FA896] text-white flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-lg font-heading font-bold text-[#1E4D42] tabular-nums">
-                Step 2 Complete · All {cleanedRecords.length} Transcript Records Cleaned
+              <div className="text-xl font-heading font-medium text-[#133830] flex items-center gap-2 flex-wrap">
+                <span>Step 2 Complete</span>
+                <span className="text-xs font-medium px-3 py-0.5 rounded-full bg-[#96D6C7]/60 text-[#133830] tabular-nums">
+                  All {cleanedRecords.length} Transcript Records Cleaned
+                </span>
               </div>
-              <p className="text-base text-[#1E4D42]/90 mt-1 leading-relaxed">
+              <p className="text-base text-[#133830]/90 mt-1 leading-relaxed">
                 Review the cleaned transcripts below or proceed directly to Step 3 theme decoding.
               </p>
             </div>
@@ -469,7 +475,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
               type="button"
               disabled={isBatchCleaning || cleaningId !== null}
               onClick={() => handleBatchClean(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold border border-[#96D6C7] bg-white hover:bg-[#F7F5F0] disabled:opacity-50 text-[#1E4D42] cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              className="rounded-full border-0 inline-flex items-center justify-center gap-2 font-heading font-medium whitespace-nowrap cursor-pointer transition-all duration-200 select-none active:scale-[0.98] disabled:opacity-45 h-9 px-4 text-sm bg-white dark:bg-[#222926] text-[#1E2421] dark:text-[#F3F6F4] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] hover:bg-[#F2F5F3] dark:hover:bg-[#2A332F] shrink-0"
             >
               {isBatchCleaning ? (
                 <>
@@ -490,7 +496,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
               <button
                 type="button"
                 onClick={onProceedToNext}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-[#528BCA] hover:bg-[#3F78B5] text-white shadow-xs cursor-pointer transition-all whitespace-nowrap shrink-0"
+                className="md3-btn-primary inline-flex items-center gap-2 px-6 py-2.5 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <span>Proceed to Step 3: Decode Themes</span>
                 <ArrowRight className="w-4 h-4" />
@@ -502,7 +508,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
 
       {/* Cleaning Rule Toggles */}
       {eligibleRecords.length > 0 && (
-        <div className="bg-white rounded-2xl border border-[#EAE6DF] px-4 py-3.5 shadow-studio flex flex-wrap items-center justify-between gap-3">
+        <div className="border-0 bg-white dark:bg-[#1A201D] rounded-2xl px-4 py-3.5 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#292524] mr-1">
               <Sliders className="w-4 h-4 text-[#1E4D42]" />
@@ -524,10 +530,10 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                   type="button"
                   onClick={() => toggleCleaningOption(opt.key)}
                   aria-pressed={active}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`border-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                     active
-                      ? 'bg-[#F2FBF8] text-[#1E4D42] border-[#96D6C7]'
-                      : 'bg-[#F7F5F0] text-[#78716C] border-[#EAE6DF] hover:text-[#292524]'
+                      ? 'border-0 bg-[#F2FBF8] text-[#1E4D42] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                      : 'border-0 bg-[#F7F5F0] text-[#78716C] hover:text-[#292524] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
                   }`}
                 >
                   <span
@@ -551,7 +557,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
       )}
 
       {eligibleRecords.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-[#EAE6DF] p-12 text-center shadow-studio">
+        <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl p-12 text-center shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]">
           <FileText className="w-10 h-10 text-[#78716C]/50 mx-auto mb-3" />
           <h3 className="text-xl font-bold text-[#292524] tracking-[-0.02em]">No transcripts available to clean</h3>
           <p className="text-lg text-[#57534E] mt-2 leading-relaxed">
@@ -562,7 +568,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Column: Recording Selector */}
           <div className="lg:col-span-4">
-            <div className="rounded-2xl border border-[#E2E6E4] bg-[#FDFCF8] overflow-hidden shadow-2xs">
+            <div className="rounded-3xl border-0 bg-white dark:bg-[#1A201D] overflow-hidden shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]">
               {/* Sidebar Card Header Bar */}
               <div className="px-4 py-3 bg-[#F2F5F3]/80 border-b border-[#E2E6E4] flex items-center justify-between gap-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-[#4F5E57]">
@@ -600,10 +606,10 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                           setSelectedRecordId(r.id);
                           setIsEditingCleaned(false);
                         }}
-                        className={`w-full px-3.5 py-3 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col gap-1.5 ${
+                        className={`w-full px-3.5 py-3 rounded-full border-0 text-left transition-all duration-200 cursor-pointer flex flex-col gap-1.5 ${
                           isSelected
-                            ? 'bg-[#EEF4FB] border-[#528BCA] ring-1 ring-[#528BCA]/25 text-[#1C1B1F] shadow-2xs'
-                            : 'bg-[#FFFFFF] border-[#E2E6E4]/85 hover:border-[#528BCA]/50 hover:bg-[#F2F5F3]/40 text-[#1C1B1F]'
+                            ? 'bg-[#EEF4FB] ring-2 ring-[#528BCA]/45 text-[#1C1B1F] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)]'
+                            : 'bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] hover:bg-[#E7ECE9] dark:hover:bg-[#2A332F] text-[#1C1B1F]'
                         }`}
                       >
                         {/* Row 1: Bold Truncated Title */}
@@ -657,7 +663,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                         onClick={() =>
                           listScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
                         }
-                        className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#528BCA] bg-[#EEF4FB] hover:bg-[#DCE8F7] border border-[#528BCA]/30 cursor-pointer transition-colors"
+                        className="border-0 inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#528BCA] bg-[#EEF4FB] hover:bg-[#DCE8F7] cursor-pointer transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                       >
                         Back to top ↑
                       </button>
@@ -681,7 +687,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                   left: `${hoveredTranscriptTip.left}px`,
                   top: `${hoveredTranscriptTip.top}px`,
                 }}
-                className="fixed z-50 w-[320px] max-w-[calc(100vw-24px)] pointer-events-none rounded-2xl bg-[#FFFFFF] border border-[#E2E6E4] shadow-studio px-3.5 py-2.5 animate-in fade-in duration-150"
+                className="fixed z-50 w-[320px] max-w-[calc(100vw-24px)] pointer-events-none rounded-2xl border-0 bg-white dark:bg-[#1A201D] shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] px-3.5 py-2.5 animate-in fade-in duration-150"
               >
                 <div className="font-heading text-xs font-bold text-[#1C1B1F] break-words leading-snug">
                   {hoveredTranscriptTip.fileName}
@@ -696,7 +702,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
           {/* Right Column: Unified Clean Text Action + Raw Transcript + Single Cleaned Transcript Panel */}
           <div className="lg:col-span-8">
             {activeRecord ? (
-              <div className="bg-white rounded-3xl border border-[#EAE6DF] shadow-studio overflow-hidden flex flex-col">
+              <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] overflow-hidden flex flex-col">
                 {/* Active Record Header */}
                 <div className="px-5 py-4 border-b border-[#EAE6DF] bg-[#F7F5F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="min-w-0">
@@ -728,7 +734,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                       type="button"
                       onClick={() => cleanedFileInputRef.current?.click()}
                       title="Upload your own cleaned text file"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] sm:text-sm font-medium text-[#57534E] hover:text-[#234B78] bg-white border border-[#EAE6DF] hover:bg-[#EEF4FB] hover:border-[#528BCA]/45 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                      className="border-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] sm:text-sm font-medium text-[#57534E] hover:text-[#234B78] bg-white hover:bg-[#EEF4FB] cursor-pointer whitespace-nowrap shrink-0 transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload</span>
@@ -741,7 +747,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                         setIsEditingCleaned(!isEditingCleaned);
                       }}
                       title="Edit or paste cleaned text manually"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] sm:text-sm font-medium text-[#57534E] hover:text-[#234B78] bg-white border border-[#EAE6DF] hover:bg-[#EEF4FB] hover:border-[#528BCA]/45 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                      className="border-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] sm:text-sm font-medium text-[#57534E] hover:text-[#234B78] bg-white hover:bg-[#EEF4FB] cursor-pointer whitespace-nowrap shrink-0 transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Edit</span>
@@ -751,7 +757,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                       <button
                         type="button"
                         onClick={() => handleCopyCleaned(activeRecord.cleanedTranscript!)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] sm:text-sm font-medium text-[#57534E] hover:text-[#234B78] bg-white border border-[#EAE6DF] hover:bg-[#EEF4FB] hover:border-[#528BCA]/45 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                        className="border-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] sm:text-sm font-medium text-[#57534E] hover:text-[#234B78] bg-white hover:bg-[#EEF4FB] cursor-pointer whitespace-nowrap shrink-0 transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                         title="Copy cleaned transcript"
                       >
                         {copied ? (
@@ -786,7 +792,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                         </>
                       ) : (
                         <>
-                          <Sparkles className="w-4 h-4" />
+                          <AssistantIcon className="w-4 h-4" />
                           <span>Clean Transcript</span>
                         </>
                       )}
@@ -796,12 +802,12 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
 
                 {/* Active Metrics Summary Strip */}
                 {activeRecord.cleanedTranscript && !isEditingCleaned && (
-                  <div className="px-5 py-3 bg-[#F2FBF8]/70 border-b border-[#EAE6DF] text-sm text-[#57534E] flex flex-wrap items-center justify-between gap-2">
+                  <div className="px-5 py-3 bg-[#F2FBF8]/70 dark:bg-[#1E2522] border-b border-[#EAE6DF] dark:border-[#2E3834] text-sm text-[#57534E] dark:text-[#A8B5AF] flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 flex-wrap tabular-nums">
-                      <span className="font-semibold text-[#292524]">Metrics:</span>
+                      <span className="font-semibold text-[#292524] dark:text-[#F3F6F4]">Metrics:</span>
                       <span>
                         {activeRawWordCount} raw →{' '}
-                        <strong className="text-[#1E4D42]">
+                        <strong className="text-[#1E4D42] dark:text-[#96D6C7]">
                           {activeCleanedWordCount} cleaned words
                         </strong>
                       </span>
@@ -1038,7 +1044,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                                 onClick={() => runCleanTextForRecord(activeRecord)}
                                 className="min-h-[32px] inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#DDF3ED] hover:bg-[#96D6C7]/60 text-[#133830] font-medium cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap"
                               >
-                                <Sparkles className="w-3 h-3" />
+                                <AssistantIcon className="w-3 h-3" />
                                 <span>{activeRecord.cleanedTranscript ? 'Re-Clean from Translation' : 'Clean from Translation'}</span>
                               </button>
                             </div>
@@ -1066,7 +1072,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                         <button
                           type="button"
                           onClick={() => cleanedFileInputRef.current?.click()}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] font-medium rounded-full border border-[#EAE6DF] text-[#292524] hover:bg-[#F7F5F0] cursor-pointer"
+                          className="border-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] font-medium rounded-full text-[#292524] hover:bg-[#F7F5F0] cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                         >
                           <Upload className="w-3.5 h-3.5" /> Upload .txt
                         </button>
@@ -1102,7 +1108,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                     <div className="rounded-3xl bg-[#FDFCF8] p-5 shadow-sm">
                       <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 mb-3 border-b border-[#D5DDD8]">
                         <div className="flex items-center gap-2">
-                          <Sparkles className="w-4 h-4 text-[#4FA896] shrink-0" />
+                          <AssistantIcon className="w-4 h-4 text-[#4FA896] shrink-0" />
                           <span className="font-heading text-lg font-medium text-[#1C1B1F]">Cleaned Transcript</span>
                         </div>
                         <div className="text-xs text-[#444846] tabular-nums">
@@ -1128,7 +1134,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                           <div className="h-3 bg-[#F7F5F0] rounded-full w-4/6" />
                         </div>
                       ) : activeError ? (
-                        <div className="rounded-2xl bg-[#FDF4F3] border border-[#D97A75]/45 p-4 space-y-2.5 text-base text-[#7A3A36]">
+                        <div className="rounded-2xl border-0 bg-[#FDF4F3] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-4 space-y-2.5 text-base text-[#7A3A36]">
                           <div className="flex items-start gap-2">
                             <AlertCircle className="w-4 h-4 text-[#D97A75] shrink-0 mt-1" />
                             <span>{activeError}</span>
@@ -1137,7 +1143,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                             <button
                               type="button"
                               onClick={() => runCleanTextForRecord(activeRecord)}
-                              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-[#D97A75]/45 bg-white hover:bg-[#FBEAE9] text-[#7A3A36] text-sm font-semibold cursor-pointer"
+                              className="border-0 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white hover:bg-[#FBEAE9] text-[#7A3A36] text-sm font-semibold cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                             >
                               <RefreshCw className="w-3.5 h-3.5" /> Retry Clean Text
                             </button>
@@ -1149,7 +1155,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                         </div>
                       ) : (
                         <div className="py-12 text-center space-y-2.5">
-                          <Sparkles className="w-8 h-8 text-[#96D6C7] mx-auto" />
+                          <AssistantIcon className="w-8 h-8 text-[#96D6C7] mx-auto" />
                           <h4 className="text-lg font-bold text-[#292524]">
                             Ready to clean this transcript
                           </h4>

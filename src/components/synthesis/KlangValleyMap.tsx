@@ -213,7 +213,7 @@ export const KlangValleyMap: React.FC<KlangValleyMapProps> = ({ records, embedde
       className={
         embedded
           ? 'overflow-hidden flex flex-col'
-          : 'bg-white rounded-3xl border border-[#EAE6DF] shadow-studio overflow-hidden flex flex-col'
+          : 'border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] overflow-hidden flex flex-col'
       }
     >
       {/* Top Map Header & Filters */}
@@ -244,7 +244,7 @@ export const KlangValleyMap: React.FC<KlangValleyMapProps> = ({ records, embedde
               onClick={() => setLocationMode('interviewVenue')}
               className={`px-3 py-1 rounded-full font-semibold cursor-pointer transition-all whitespace-nowrap ${
                 locationMode === 'interviewVenue'
-                  ? 'bg-[#D97A75] text-white'
+                  ? 'bg-[#528BCA] text-white'
                   : 'text-[#57534E] hover:text-[#292524]'
               }`}
             >
@@ -331,7 +331,7 @@ export const KlangValleyMap: React.FC<KlangValleyMapProps> = ({ records, embedde
                   const activeStyle =
                     locationMode === 'residence'
                       ? 'bg-[#528BCA] text-white border-white ring-2 ring-[#528BCA]/40 scale-105 z-30'
-                      : 'bg-[#D97A75] text-white border-white ring-2 ring-[#D97A75]/40 scale-105 z-30';
+                      : 'bg-[#528BCA] text-white border-white ring-2 ring-[#528BCA]/40 scale-105 z-30';
                   return (
                     <AdvancedMarker
                       key={cluster.key}
@@ -377,7 +377,7 @@ export const KlangValleyMap: React.FC<KlangValleyMapProps> = ({ records, embedde
                         {selectedCluster.records.slice(0, 3).map((r) => {
                           const dec = r.adkotmDecode;
                           return (
-                            <div key={r.id} className="bg-[#FDFCF8] p-2 rounded-xl border border-[#EAE6DF]">
+                            <div key={r.id} className="border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-2 rounded-xl">
                               <div className="font-semibold text-[#292524] truncate">{r.fileName}</div>
                               <div className="text-[13px] text-[#78716C] flex items-center gap-2 mt-0.5">
                                 <span>Role: {dec?.demographic?.familyRole || 'Mum'}</span>
@@ -424,10 +424,10 @@ export const KlangValleyMap: React.FC<KlangValleyMapProps> = ({ records, embedde
               <button
                 key={c.key}
                 onClick={() => setSelectedClusterKey(c.key)}
-                className={`px-3.5 py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap shadow-studio border transition-all cursor-pointer ${
+                className={`border-0 px-3.5 py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap shadow-studio transition-all cursor-pointer ${
                   selectedCluster?.key === c.key
-                    ? 'bg-[#292524] text-white border-[#292524]'
-                    : 'bg-white/95 text-[#292524] border-[#EAE6DF] hover:bg-[#F7F5F0]'
+                    ? 'border-0 bg-[#292524] text-white shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                    : 'border-0 bg-white/95 text-[#292524] hover:bg-[#F7F5F0] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
                 }`}
               >
                 {c.displayName}: {c.records.length}
@@ -459,7 +459,7 @@ export const KlangValleyMap: React.FC<KlangValleyMapProps> = ({ records, embedde
 
               {/* District Demographic Breakdown */}
               <div className="grid grid-cols-2 gap-2.5">
-                <div className="bg-white p-3.5 rounded-2xl border border-[#EAE6DF]">
+                <div className="border-0 bg-white dark:bg-[#1A201D] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-3.5 rounded-2xl">
                   <div className="text-[#78716C] text-[13px]">Mummies</div>
                   <div className="text-xl font-bold font-mono tabular-nums text-[#292524] mt-0.5">
                     {
@@ -470,7 +470,7 @@ export const KlangValleyMap: React.FC<KlangValleyMapProps> = ({ records, embedde
                     }
                   </div>
                 </div>
-                <div className="bg-white p-3.5 rounded-2xl border border-[#EAE6DF]">
+                <div className="border-0 bg-white dark:bg-[#1A201D] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-3.5 rounded-2xl">
                   <div className="text-[#78716C] text-[13px]">Elderly / Grandparents</div>
                   <div className="text-xl font-bold font-mono tabular-nums text-[#292524] mt-0.5">
                     {
@@ -500,7 +500,7 @@ export const KlangValleyMap: React.FC<KlangValleyMapProps> = ({ records, embedde
                     return (
                       <div
                         key={r.id}
-                        className="bg-white p-3.5 rounded-2xl border border-[#EAE6DF] text-base space-y-1.5"
+                        className="border-0 bg-white dark:bg-[#1A201D] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-3.5 rounded-2xl text-base space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-heading font-bold text-base text-[#292524] truncate max-w-[150px]">{r.fileName}</span>

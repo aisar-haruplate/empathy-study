@@ -48,7 +48,7 @@ export const CombineSplitModal: React.FC<CombineSplitModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-[#292524]/45 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl border border-[#EAE6DF] shadow-studio w-full max-w-3xl overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-200">
+      <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] w-full max-w-3xl overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="px-6 py-4 border-b border-[#EAE6DF] bg-[#F7F5F0] flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
@@ -83,7 +83,7 @@ export const CombineSplitModal: React.FC<CombineSplitModalProps> = ({
           {/* Conversation Comparison Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Recording Part 1 */}
-            <div className="bg-[#FDFCF8] border border-[#EAE6DF] rounded-2xl p-4 flex flex-col justify-between">
+            <div className="border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] rounded-2xl p-4 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between pb-2.5 border-b border-[#EAE6DF] mb-2.5">
                   <span className="font-heading text-base font-bold text-[#292524] flex items-center gap-2">
@@ -111,7 +111,7 @@ export const CombineSplitModal: React.FC<CombineSplitModalProps> = ({
                     first3A.map((line, idx) => (
                       <div
                         key={idx}
-                        className="bg-white p-3 rounded-xl border border-[#EAE6DF] text-base text-[#292524] leading-[1.65]"
+                        className="border-0 bg-white dark:bg-[#1A201D] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-3 rounded-xl text-base text-[#292524] leading-[1.65]"
                       >
                         <span className="text-[13px] font-bold text-[#234B78] block mb-0.5 tabular-nums">
                           Turn {idx + 1}
@@ -127,7 +127,7 @@ export const CombineSplitModal: React.FC<CombineSplitModalProps> = ({
             </div>
 
             {/* Recording Part 2 */}
-            <div className="bg-[#FDFCF8] border border-[#EAE6DF] rounded-2xl p-4 flex flex-col justify-between">
+            <div className="border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] rounded-2xl p-4 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between pb-2.5 border-b border-[#EAE6DF] mb-2.5">
                   <span className="font-heading text-base font-bold text-[#292524] flex items-center gap-2">
@@ -155,7 +155,7 @@ export const CombineSplitModal: React.FC<CombineSplitModalProps> = ({
                     first3B.map((line, idx) => (
                       <div
                         key={idx}
-                        className="bg-white p-3 rounded-xl border border-[#EAE6DF] text-base text-[#292524] leading-[1.65]"
+                        className="border-0 bg-white dark:bg-[#1A201D] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-3 rounded-xl text-base text-[#292524] leading-[1.65]"
                       >
                         <span className="text-[13px] font-bold text-[#33418A] block mb-0.5 tabular-nums">
                           Turn {idx + 1}
@@ -172,7 +172,7 @@ export const CombineSplitModal: React.FC<CombineSplitModalProps> = ({
           </div>
 
           {/* Merge Explanation Card */}
-          <div className="p-4 rounded-2xl bg-[#FEFBEB] border border-[#F7D147]/80 text-base text-[#6B5306] space-y-1.5">
+          <div className="p-4 rounded-2xl border-0 bg-[#FEFBEB] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] text-base text-[#6B5306] space-y-1.5">
             <div className="font-heading font-bold flex items-center gap-1.5 text-[#6B5306]">
               <Sparkles className="w-4 h-4 text-[#B78807]" />
               <span>Recommended Action: Combine into 1 Continuous Recording</span>
@@ -201,7 +201,7 @@ export const CombineSplitModal: React.FC<CombineSplitModalProps> = ({
                 onRenameSeparate(recordA, recordB);
                 onClose();
               }}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 font-heading text-[13px] font-semibold text-[#292524] bg-white hover:bg-[#FDFCF8] border border-[#EAE6DF] rounded-full transition-all cursor-pointer whitespace-nowrap shrink-0"
+              className="border-0 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 font-heading text-[13px] font-semibold text-[#292524] bg-white hover:bg-[#FDFCF8] rounded-full transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
             >
               <Tag className="w-3.5 h-3.5 text-[#78716C]" />
               <span>Keep Separate (Auto-Rename Part 1 & 2)</span>

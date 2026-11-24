@@ -232,7 +232,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
       aria-modal="true"
       aria-label="Manage Categories and Taxonomy Codes"
     >
-      <div className="bg-white rounded-3xl border border-[#EAE6DF] shadow-studio w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden">
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-[#EAE6DF] bg-[#F7F5F0] flex items-center justify-between gap-4">
           <div>
@@ -246,7 +246,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full border border-[#EAE6DF] bg-white hover:bg-[#FDFCF8] text-[#78716C] hover:text-[#292524] cursor-pointer shrink-0"
+            className="border-0 p-1.5 rounded-full bg-white hover:bg-[#FDFCF8] text-[#78716C] hover:text-[#292524] cursor-pointer shrink-0 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
             aria-label="Close modal"
           >
             <X className="w-4 h-4" />
@@ -258,10 +258,10 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
           <button
             type="button"
             onClick={() => setModalTab('inspect')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[13px] font-heading font-bold border-b-[3px] transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[13px] font-heading font-bold border-b-[3px] transition-colors cursor-pointer whitespace-nowrap  ${
               modalTab === 'inspect'
-                ? 'border-[#D97A75] text-[#292524]'
-                : 'border-transparent text-[#78716C] hover:text-[#292524]'
+                ? 'border-0 text-[#1C1B1F] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                : 'border-0 text-[#78716C] hover:text-[#292524] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
             }`}
           >
             <Layers className="w-4 h-4" />
@@ -271,10 +271,10 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
           <button
             type="button"
             onClick={() => setModalTab('create')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[13px] font-heading font-bold border-b-[3px] transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[13px] font-heading font-bold border-b-[3px] transition-colors cursor-pointer whitespace-nowrap  ${
               modalTab === 'create'
-                ? 'border-[#D97A75] text-[#292524]'
-                : 'border-transparent text-[#78716C] hover:text-[#292524]'
+                ? 'border-0 text-[#1C1B1F] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                : 'border-0 text-[#78716C] hover:text-[#292524] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
             }`}
           >
             <Plus className="w-4 h-4" />
@@ -284,10 +284,10 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
           <button
             type="button"
             onClick={() => setModalTab('merge')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[13px] font-heading font-bold border-b-[3px] transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[13px] font-heading font-bold border-b-[3px] transition-colors cursor-pointer whitespace-nowrap  ${
               modalTab === 'merge'
-                ? 'border-[#D97A75] text-[#292524]'
-                : 'border-transparent text-[#78716C] hover:text-[#292524]'
+                ? 'border-0 text-[#1C1B1F] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                : 'border-0 text-[#78716C] hover:text-[#292524] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
             }`}
           >
             <GitMerge className="w-4 h-4" />
@@ -306,10 +306,10 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setDimFilter('ALL')}
-                    className={`px-3 py-1.5 rounded-full text-[13px] font-semibold border cursor-pointer transition-colors ${
+                    className={`border-0 px-3 py-1.5 rounded-full text-[13px] font-semibold cursor-pointer transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                       dimFilter === 'ALL'
-                        ? 'bg-[#292524] text-white border-[#292524]'
-                        : 'bg-white text-[#57534E] border-[#EAE6DF] hover:bg-[#F7F5F0]'
+                        ? 'border-0 bg-[#292524] text-white shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                        : 'border-0 bg-white text-[#57534E] hover:bg-[#F7F5F0] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
                     }`}
                   >
                     All ({registry.length})
@@ -319,10 +319,10 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                       key={opt.id}
                       type="button"
                       onClick={() => setDimFilter(opt.id)}
-                      className={`px-3 py-1.5 rounded-full text-[13px] font-semibold border cursor-pointer transition-colors ${
+                      className={`border-0 px-3 py-1.5 rounded-full text-[13px] font-semibold cursor-pointer transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
                         dimFilter === opt.id
-                          ? 'bg-[#292524] text-white border-[#292524]'
-                          : 'bg-white text-[#57534E] border-[#EAE6DF] hover:bg-[#F7F5F0]'
+                          ? 'border-0 bg-[#292524] text-white shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                          : 'border-0 bg-white text-[#57534E] hover:bg-[#F7F5F0] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
                       }`}
                     >
                       {opt.label}
@@ -344,7 +344,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
 
               {/* Safe Delete Confirmation Banner */}
               {deletingEntry && (
-                <div className="rounded-2xl border border-[#D97A75]/45 bg-[#FDF4F3] p-4 space-y-3">
+                <div className="rounded-2xl border-0 bg-[#FDF4F3] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-4 space-y-3">
                   <div className="flex items-start gap-2.5">
                     <AlertTriangle className="w-4 h-4 text-[#D97A75] shrink-0 mt-1" />
                     <div>
@@ -407,7 +407,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setDeletingEntry(null)}
-                      className="px-4 py-1.5 rounded-full border border-[#EAE6DF] bg-white text-[13px] font-semibold text-[#57534E] hover:bg-[#F7F5F0] cursor-pointer"
+                      className="border-0 px-4 py-1.5 rounded-full bg-white text-[13px] font-semibold text-[#57534E] hover:bg-[#F7F5F0] cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                     >
                       Cancel
                     </button>
@@ -481,7 +481,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => setEditingEntryId(null)}
-                                    className="p-1.5 rounded-full border border-[#EAE6DF] bg-white text-[#78716C] hover:text-[#292524] cursor-pointer"
+                                    className="border-0 p-1.5 rounded-full bg-white text-[#78716C] hover:text-[#292524] cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                                     title="Cancel rename"
                                   >
                                     <X className="w-4 h-4" />
@@ -650,7 +650,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
               )}
 
               {/* Optional Immediate Assignment to Decoded Records */}
-              <div className="rounded-2xl border border-[#EAE6DF] bg-[#F7F5F0] p-4 space-y-2.5">
+              <div className="rounded-2xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-4 space-y-2.5">
                 <div className="flex items-center justify-between text-[13px]">
                   <span className="font-bold text-[#292524]">
                     Tag Decoded Interviews Now (Optional)
@@ -693,7 +693,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-full border border-[#EAE6DF] text-[13px] font-semibold text-[#57534E] hover:bg-[#F7F5F0] cursor-pointer"
+                  className="border-0 px-4 py-2 rounded-full text-[13px] font-semibold text-[#57534E] hover:bg-[#F7F5F0] cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                 >
                   Cancel
                 </button>
@@ -766,11 +766,11 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                 </div>
 
                 {mergeCandidates.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-[#EAE6DF] p-6 text-center text-base text-[#78716C]">
+                  <div className="rounded-2xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-6 text-center text-base text-[#78716C]">
                     No coded items found in this dimension filter.
                   </div>
                 ) : (
-                  <div className="max-h-48 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-2xl border border-[#EAE6DF] bg-[#F7F5F0]">
+                  <div className="max-h-48 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-2xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)]">
                     {mergeCandidates.map((cand) => {
                       const checked = mergeSelectedLabels.includes(cand.label);
                       return (
@@ -824,7 +824,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-full border border-[#EAE6DF] text-[13px] font-semibold text-[#57534E] hover:bg-[#F7F5F0] cursor-pointer"
+                  className="border-0 px-4 py-2 rounded-full text-[13px] font-semibold text-[#57534E] hover:bg-[#F7F5F0] cursor-pointer shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                 >
                   Cancel
                 </button>
