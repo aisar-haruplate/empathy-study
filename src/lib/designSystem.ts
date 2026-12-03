@@ -1,4 +1,5 @@
 import type { ADKOTMDimensionKey } from '../types';
+import { ADKOTM_COLORS } from './adkotmColors';
 
 /**
  * Single-source HaruPlate Malaysia (Pealet Sdn. Bhd.) surface & card tokens.
@@ -19,6 +20,7 @@ export interface AdkotmDimensionMeta {
   bg: string;
   text: string;
   border: string;
+  badgeClass: string;
 }
 
 /**
@@ -31,72 +33,116 @@ export const ADKOTM_DIMENSION_META: Record<ADKOTMDimensionKey, AdkotmDimensionMe
     short: 'A · Act',
     badge: 'A · ACTIVITIES',
     title: 'Routines & Consumption Habits',
-    color: '#4FA896',
-    bg: '#F2FBF8',
-    text: '#1E4D42',
-    border: '#96D6C7',
+    color: ADKOTM_COLORS.A.hexLight,
+    bg: ADKOTM_COLORS.A.lightBg,
+    text: ADKOTM_COLORS.A.lightText,
+    border: ADKOTM_COLORS.A.lightBorder,
+    badgeClass: ADKOTM_COLORS.A.badgeClass,
   },
   D: {
     full: 'Demographics',
     short: 'D · Demo',
     badge: 'D · DEMOGRAPHICS',
     title: 'Demographics & Family Profile',
-    color: '#7C8CE0',
-    bg: '#F3F5FD',
-    text: '#33418A',
-    border: '#7C8CE0',
+    color: ADKOTM_COLORS.D.hexLight,
+    bg: ADKOTM_COLORS.D.lightBg,
+    text: ADKOTM_COLORS.D.lightText,
+    border: ADKOTM_COLORS.D.lightBorder,
+    badgeClass: ADKOTM_COLORS.D.badgeClass,
   },
   K: {
     full: 'Knowledge',
     short: 'K · Know',
     badge: 'K · KNOWLEDGE',
     title: 'Gut Health Awareness & Knowledge',
-    color: '#528BCA',
-    bg: '#EEF4FB',
-    text: '#234B78',
-    border: '#528BCA',
+    color: ADKOTM_COLORS.K.hexLight,
+    bg: ADKOTM_COLORS.K.lightBg,
+    text: ADKOTM_COLORS.K.lightText,
+    border: ADKOTM_COLORS.K.lightBorder,
+    badgeClass: ADKOTM_COLORS.K.badgeClass,
   },
   O: {
     full: 'Objects',
     short: 'O · Obj',
     badge: 'O · OBJECTS',
     title: 'Products & Brands Purchased',
-    color: '#E5B822',
-    bg: '#FEFBEB',
-    text: '#6B5306',
-    border: '#F7D147',
+    color: ADKOTM_COLORS.O.hexLight,
+    bg: ADKOTM_COLORS.O.lightBg,
+    text: ADKOTM_COLORS.O.lightText,
+    border: ADKOTM_COLORS.O.lightBorder,
+    badgeClass: ADKOTM_COLORS.O.badgeClass,
   },
   T: {
     full: 'Timing',
     short: 'T · Time',
     badge: 'T · TIMING',
     title: 'Purchase & Intake Cadence',
-    color: '#5B6AD0',
-    bg: '#EEF1FC',
-    text: '#33418A',
-    border: '#C5CEFA',
+    color: ADKOTM_COLORS.T.hexLight,
+    bg: ADKOTM_COLORS.T.lightBg,
+    text: ADKOTM_COLORS.T.lightText,
+    border: ADKOTM_COLORS.T.lightBorder,
+    badgeClass: ADKOTM_COLORS.T.badgeClass,
   },
   M: {
     full: 'Metadata',
     short: 'M · Meta',
     badge: 'M · METADATA',
     title: 'Fieldwork Venue Context',
-    color: '#96D6C7',
-    bg: '#F2F5F3',
-    text: '#444846',
-    border: '#D5DDD8',
+    color: ADKOTM_COLORS.M.hexLight,
+    bg: ADKOTM_COLORS.M.lightBg,
+    text: ADKOTM_COLORS.M.lightText,
+    border: ADKOTM_COLORS.M.lightBorder,
+    badgeClass: ADKOTM_COLORS.M.badgeClass,
   },
 };
 
 /**
  * Single-source Step 4 scoring tier palette (High -> Low).
+ * Dark mode uses borderless translucent tinted-glass pills matching the Accepted badge style.
  */
 export const TIER_PALETTE = [
-  { bar: '#4FA896', bg: '#DDF3ED', text: '#1C5B4E', border: '#96D6C7' }, // High / Top tier (Mint Green)
-  { bar: '#528BCA', bg: '#DCE8F7', text: '#234B78', border: '#A7C6EA' }, // Medium-High (Cornflower Blue)
-  { bar: '#E5B822', bg: '#FDF3C7', text: '#735907', border: '#F7D147' }, // Medium (Sunburst Yellow)
-  { bar: '#7C8CE0', bg: '#E9ECFB', text: '#35407A', border: '#C0C8F2' }, // Low (Soft Periwinkle)
+  {
+    bar: '#4FA896',
+    bg: '#E8F6F2',
+    text: '#2F7A6B',
+    border: '#96D6C7',
+    badgeClass: 'border-0 bg-[#E8F6F2] text-[#2F7A6B] dark:bg-[#4ade80]/15! dark:text-[#4ade80]!',
+  }, // High / Top tier
+  {
+    bar: '#528BCA',
+    bg: '#EAF1FA',
+    text: '#356399',
+    border: '#A7C6EA',
+    badgeClass: 'border-0 bg-[#EAF1FA] text-[#356399] dark:bg-[#528BCA]/20! dark:text-[#7FB3EB]!',
+  }, // Medium-High
+  {
+    bar: '#E5B822',
+    bg: '#FDF7E2',
+    text: '#8F6D0A',
+    border: '#F7D147',
+    badgeClass: 'border-0 bg-[#FDF7E2] text-[#8F6D0A] dark:bg-[#facc15]/15! dark:text-[#facc15]!',
+  }, // Medium
+  {
+    bar: '#7C8CE0',
+    bg: '#F2F5F3',
+    text: '#4E5A54',
+    border: '#D5DDD8',
+    badgeClass: 'border-0 bg-[#F2F5F3] text-[#4E5A54] dark:bg-white/[0.08]! dark:text-[#94A3B8]!',
+  }, // Low
 ] as const;
+
+export function getTierBadgeClass(tier: string | null, outputTiers?: readonly string[]): string {
+  if (!tier) {
+    return 'border-0 bg-[#F2F5F3] text-[#4E5A54] dark:bg-white/[0.06]! dark:text-[#94A3B8]!';
+  }
+  const normalized = tier.trim().toLowerCase();
+  if (normalized === 'high') return TIER_PALETTE[0].badgeClass;
+  if (normalized === 'medium-high') return TIER_PALETTE[1].badgeClass;
+  if (normalized === 'medium') return TIER_PALETTE[2].badgeClass;
+  if (normalized === 'low') return TIER_PALETTE[3].badgeClass;
+  const idx = outputTiers ? outputTiers.indexOf(tier) : -1;
+  return TIER_PALETTE[(idx >= 0 ? idx : 0) % TIER_PALETTE.length].badgeClass;
+}
 
 /**
  * Splits comma/semicolon/slash-separated [IL] venue strings into deduplicated,

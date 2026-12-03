@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { ArrowUpRight, Calculator, FileAudio, Filter, Quote, X } from 'lucide-react';
 import type { TraceableBreakdownItem } from '../../lib/decodeAnalytics';
+import { ADKOTM_COLORS } from '../../lib/adkotmColors';
 
 interface TraceabilityDrawerProps {
   item: TraceableBreakdownItem | null;
@@ -11,12 +12,12 @@ interface TraceabilityDrawerProps {
 }
 
 const DIM_BADGE: Record<string, string> = {
-  O: 'bg-[#FEFBEB] text-[#6B5306] border-[#F7D147]',
-  A: 'bg-[#F2FBF8] text-[#1E4D42] border-[#96D6C7]',
-  K: 'bg-[#F2F7FC] text-[#234B78] border-[#528BCA]/45',
-  D: 'bg-[#F3F5FD] text-[#33418A] border-[#7C8CE0]/50',
-  T: 'bg-[#FBEAE9] text-[#7A3A36] border-[#D97A75]/45',
-  M: 'bg-[#FDF4F3] text-[#7A3A36] border-[#F6BEBA]',
+  O: ADKOTM_COLORS.O.badgeClass,
+  A: ADKOTM_COLORS.A.badgeClass,
+  K: ADKOTM_COLORS.K.badgeClass,
+  D: ADKOTM_COLORS.D.badgeClass,
+  T: ADKOTM_COLORS.T.badgeClass,
+  M: ADKOTM_COLORS.M.badgeClass,
 };
 
 const stripExtension = (name: string): string => name.replace(/\.[^/.]+$/, '');

@@ -3,9 +3,20 @@ import {
   ADKOTM_PARAMETER_CATALOG,
   ensureFieldStates,
   isHumanVerifiedRecord,
+  isRetailVenueName,
   stripRecordingExtension,
 } from '../lib/adkotmCopilot';
 import { isAnalysisEligibleRecord } from '../lib/recordEligibility';
+import {
+  CrossAnalysisEngine,
+  DEFAULT_CROSS_ANALYSIS_FORMULAS,
+} from '../domain/adkotm/CrossAnalysisEngine';
+import {
+  computeCohortAwarenessSummaries,
+  computeProductBrandTaxonomy,
+  resolveDynamicEntityLabel,
+} from '../lib/cohortAnalytics';
+import { collectRoleEmpathyExportItems } from '../lib/step4Export';
 
 export interface RagEvidenceChunk {
   id: string;
@@ -47,8 +58,11 @@ export interface StudySubCategoryMetric {
 
 export interface StudyInterviewRow {
   interviewId: string;
+  participantTag: string;
   fileName: string;
+  sessionDate: string | null;
   isVerified: boolean;
+  roleEntity: string | null;
   interviewLocation: string | null;
   residentialLocation: string | null;
   familyRole: string | null;
@@ -57,8 +71,25 @@ export interface StudyInterviewRow {
   productsPurchased: string | null;
   brands: string | null;
   spendingPowerTier: string | null;
+  cleanedExcerpt: string | null;
   verifiedCodes: Record<string, string>;
-  step4FormulaScores: Record<string, { tier: string | null; score?: number }>;
+  evidenceQuotes: Record<string, string>;
+  step4FormulaScores: Record<string, { tier: string | null; score?: number; breakdown?: string }>;
+}
+
+export interface StudyRoleEmpathySummary {
+  roleLabel: string;
+  interviewCount: number;
+  withAwarenessCount: number;
+  withoutAwarenessCount: number;
+  says: string[];
+  thinks: string[];
+  feels: string[];
+  does: string[];
+  pains: string[];
+  gains: string[];
+  withAwarenessPathways: string[];
+  withoutAwarenessPathways: string[];
 }
 
 export interface StudyDatasetSnapshot {
@@ -68,8 +99,20 @@ export interface StudyDatasetSnapshot {
   totalVerifiedSignals: number;
   dimensionCounts: Record<ADKOTMDimensionKey, { signalCount: number; interviewCount: number; interviewPercentage: number; signalSharePercent: number }>;
   subCategoryMetrics: StudySubCategoryMetric[];
+  productTaxonomy: { bucket: string; count: number; pct: number; brands: { brand: string; count: number }[] }[];
+  cohortAwareness: { cohort: string; total: number; withAwareness: number; withoutAwareness: number; withAwarenessPct: number }[];
   interviews: StudyInterviewRow[];
-  activeFormulas: { id: string; name: string; code: string; dimensions: string[] }[];
+  activeFormulaId: string;
+  activeFormulas: {
+    id: string;
+    name: string;
+    code: string;
+    dimensions: string[];
+    outputTiers: string[];
+    weights?: Partial<Record<ADKOTMDimensionKey, number>>;
+    description: string;
+  }[];
+  roleEmpathyMaps: StudyRoleEmpathySummary[];
 }
 
 const EMBEDDING_CACHE_KEY = 'empathy_rag_embeddings_v1';
@@ -131,11 +174,20 @@ function tokenize(text: string): string[] {
  */
 export function buildStudyDatasetSnapshot(
   records: InterviewRecord[],
-  activeFormulas: CrossAnalysisFormula[] = []
+  activeFormulas: CrossAnalysisFormula[] = [],
+  activeFormulaId?: string | null
 ): StudyDatasetSnapshot {
   const eligible = records.filter(isAnalysisEligibleRecord);
   const verified = eligible.filter(isHumanVerifiedRecord);
   const draftCount = eligible.length - verified.length;
+
+  const effectiveFormulas =
+    activeFormulas.length > 0 ? activeFormulas : DEFAULT_CROSS_ANALYSIS_FORMULAS;
+  const resolvedActiveFormulaId =
+    activeFormulaId && effectiveFormulas.some((f) => f.id === activeFormulaId)
+      ? activeFormulaId
+      : effectiveFormulas[0]?.id || 'spending_power';
+  const engine = new CrossAnalysisEngine();
 
   const totalVerifiedInterviews = verified.length;
   const dimOrder: ADKOTMDimensionKey[] = ['A', 'D', 'K', 'O', 'T', 'M'];
@@ -162,16 +214,22 @@ export function buildStudyDatasetSnapshot(
 
   const interviewRows: StudyInterviewRow[] = [];
 
-  for (const r of verified) {
+  for (let idx = 0; idx < verified.length; idx++) {
+    const r = verified[idx];
     const cleanName = stripRecordingExtension(r.fileName);
     const states = ensureFieldStates(r.adkotmDecode, 'ACCEPTED');
     const verifiedCodes: Record<string, string> = {};
+    const evidenceQuotes: Record<string, string> = {};
 
     for (const param of ADKOTM_PARAMETER_CATALOG) {
       const item = states[param.key];
       if (!item || item.status === 'REJECTED' || !item.code || !item.code.trim()) continue;
       const codeVal = item.code.trim();
-      verifiedCodes[param.shortCode || param.key] = codeVal;
+      const fieldKey = param.shortCode || param.key;
+      verifiedCodes[fieldKey] = codeVal;
+      if (item.evidence_quote && item.evidence_quote.trim()) {
+        evidenceQuotes[fieldKey] = item.evidence_quote.trim().slice(0, 160);
+      }
 
       totalVerifiedSignals += 1;
       dimSignals[param.dimension] += 1;
@@ -199,26 +257,38 @@ export function buildStudyDatasetSnapshot(
       }
     }
 
-    const step4FormulaScores: Record<string, { tier: string | null; score?: number }> = {};
-    if (r.crossAnalysisEvaluations) {
-      for (const [fId, ev] of Object.entries(r.crossAnalysisEvaluations)) {
-        step4FormulaScores[fId] = { tier: ev.tier, score: ev.score };
-      }
+    const step4FormulaScores: Record<string, { tier: string | null; score?: number; breakdown?: string }> = {};
+    for (const f of effectiveFormulas) {
+      const computed = engine.evaluateRecord(r, f);
+      step4FormulaScores[f.id] = {
+        tier: computed.tier,
+        score: computed.evaluation.score,
+        breakdown: computed.breakdownText || undefined,
+      };
     }
 
     const dec = r.adkotmDecode;
+    const rawRl =
+      verifiedCodes.RL ||
+      dec?.demographic?.residentialLocation ||
+      dec?.demographic?.residentialDistrict ||
+      dec?.postAnalysisCodes?.RL ||
+      null;
+    const cleanRl = rawRl && !isRetailVenueName(rawRl) ? rawRl : null;
+    const cleanedText = (r.cleanedTranscript || r.translatedTranscript || r.transcript || '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
     interviewRows.push({
       interviewId: r.id,
+      participantTag: `P${idx + 1}`,
       fileName: cleanName,
+      sessionDate: r.sessionDate || dec?.metadata?.interviewTime || null,
       isVerified: true,
+      roleEntity: resolveDynamicEntityLabel(r) || null,
       interviewLocation:
         verifiedCodes.IL || dec?.metadata?.interviewLocation || dec?.postAnalysisCodes?.IL || null,
-      residentialLocation:
-        verifiedCodes.RL ||
-        dec?.demographic?.residentialLocation ||
-        dec?.demographic?.residentialDistrict ||
-        dec?.postAnalysisCodes?.RL ||
-        null,
+      residentialLocation: cleanRl,
       familyRole: verifiedCodes.FR || dec?.demographic?.familyRole || dec?.postAnalysisCodes?.FR || null,
       age: verifiedCodes.ageGroup || dec?.demographic?.age || null,
       awarenessLevel:
@@ -229,8 +299,11 @@ export function buildStudyDatasetSnapshot(
       productsPurchased:
         verifiedCodes.PP || dec?.objects?.productsPurchased || dec?.postAnalysisCodes?.PP || null,
       brands: verifiedCodes.PP1 || dec?.objects?.brandPreferences || dec?.postAnalysisCodes?.PP1 || null,
-      spendingPowerTier: r.spendingPower?.spendingPowerTier || null,
+      spendingPowerTier:
+        step4FormulaScores.spending_power?.tier || r.spendingPower?.spendingPowerTier || null,
+      cleanedExcerpt: cleanedText ? cleanedText.slice(0, 260) : null,
       verifiedCodes,
+      evidenceQuotes,
       step4FormulaScores,
     });
   }
@@ -283,6 +356,48 @@ export function buildStudyDatasetSnapshot(
     });
   }
 
+  const productTaxonomy = computeProductBrandTaxonomy(verified).map((pb) => ({
+    bucket: pb.bucket,
+    count: pb.count,
+    pct: pb.pct,
+    brands: pb.brands.slice(0, 8),
+  }));
+
+  const cohortAwareness = computeCohortAwarenessSummaries(verified).map((c) => ({
+    cohort: c.cohort,
+    total: c.total,
+    withAwareness: c.withAwareness,
+    withoutAwareness: c.withoutAwareness,
+    withAwarenessPct: c.withAwarenessPct,
+  }));
+
+  const roleEmpathyMaps: StudyRoleEmpathySummary[] = collectRoleEmpathyExportItems(verified).map(
+    (item) => ({
+      roleLabel: item.roleLabel,
+      interviewCount: item.interviewCount,
+      withAwarenessCount: item.withAwarenessCount,
+      withoutAwarenessCount: item.withoutAwarenessCount,
+      says: item.bullets.says.slice(0, 5),
+      thinks: item.bullets.thinks.slice(0, 5),
+      feels: item.bullets.feels.slice(0, 5),
+      does: item.bullets.does.slice(0, 5),
+      pains: item.bullets.pains.slice(0, 5),
+      gains: item.bullets.gains.slice(0, 5),
+      withAwarenessPathways: item.withAwarenessBranches.map(
+        (b) =>
+          `${b.label} (${b.count})${
+            b.children?.length ? ` -> ${b.children.map((c) => c.label).join(', ')}` : ''
+          }`
+      ),
+      withoutAwarenessPathways: item.withoutAwarenessBranches.map(
+        (b) =>
+          `${b.label} (${b.count})${
+            b.children?.length ? ` -> ${b.children.map((c) => c.label).join(', ')}` : ''
+          }`
+      ),
+    })
+  );
+
   return {
     totalEligibleInterviews: eligible.length,
     totalVerifiedInterviews,
@@ -290,13 +405,20 @@ export function buildStudyDatasetSnapshot(
     totalVerifiedSignals,
     dimensionCounts,
     subCategoryMetrics,
+    productTaxonomy,
+    cohortAwareness,
     interviews: interviewRows,
-    activeFormulas: activeFormulas.map((f) => ({
+    activeFormulaId: resolvedActiveFormulaId,
+    activeFormulas: effectiveFormulas.map((f) => ({
       id: f.id,
       name: f.name,
       code: f.code,
       dimensions: f.dimensions,
+      outputTiers: f.outputTiers,
+      weights: f.weights,
+      description: f.description,
     })),
+    roleEmpathyMaps,
   };
 }
 

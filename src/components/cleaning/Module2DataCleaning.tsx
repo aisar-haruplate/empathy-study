@@ -15,20 +15,23 @@ import {
   ChevronDown,
   ChevronRight,
   Languages,
+  BrushCleaning,
 } from 'lucide-react';
 import {
   InterviewRecord,
   TranscriptCleaningOptions,
 } from '../../types';
 import {
-  cleanTranscriptWithPipeline,
+  cleanInterviewTranscript,
   countPreservedPronouns,
   countWords,
   DEFAULT_CLEANING_OPTIONS,
+  hasExcessiveCjk,
+  hasUntranslatedEmbeddedCjk,
+  needsEnglishTranslation,
   translateTranscriptToEnglish,
 } from '../../lib/textCleaning';
 import { isAnalysisEligibleRecord } from '../../lib/recordEligibility';
-import { AssistantIcon } from '../AssistantIcon';
 
 interface Module2DataCleaningProps {
   records: InterviewRecord[];
@@ -46,7 +49,11 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
   const [cleaningId, setCleaningId] = useState<string | null>(null);
   const [translatingId, setTranslatingId] = useState<string | null>(null);
   const [isBatchCleaning, setIsBatchCleaning] = useState(false);
-  const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
+  const [batchProgress, setBatchProgress] = useState<{
+    current: number;
+    total: number;
+    mode: 'translating' | 'cleaning';
+  } | null>(null);
   const [cleanErrors, setCleanErrors] = useState<Record<string, string>>({});
   const [translateErrors, setTranslateErrors] = useState<Record<string, string>>({});
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(
@@ -59,6 +66,10 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
   const [isEditingTranslated, setIsEditingTranslated] = useState(false);
   const [editedTranslatedText, setEditedTranslatedText] = useState('');
   const [cleaningOptions, setCleaningOptions] = useState<TranscriptCleaningOptions>(DEFAULT_CLEANING_OPTIONS);
+  const cleaningOptionsRef = useRef<TranscriptCleaningOptions>(cleaningOptions);
+  useEffect(() => {
+    cleaningOptionsRef.current = cleaningOptions;
+  }, [cleaningOptions]);
   const [rawExpandedMap, setRawExpandedMap] = useState<Record<string, boolean>>({});
   const cleanedFileInputRef = useRef<HTMLInputElement>(null);
   const listScrollRef = useRef<HTMLDivElement>(null);
@@ -153,20 +164,42 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
         {
           rawText: record.transcript,
           fileName: record.fileName,
+          force: true,
         },
         safePostJson
       );
       const translatedText = (res.translatedText || '').trim();
-      if (!translatedText) {
-        throw new Error('Translation service returned an empty transcript. Please retry.');
+      if (!translatedText || hasExcessiveCjk(translatedText, 0.1)) {
+        throw new Error(
+          'Translation did not produce English output (Chinese characters still exceeded 10%). Please click Re-Translate to retry.'
+        );
       }
+
+      // Immediately run the local deterministic cleaner on the newly translated English text
+      const translatedWordCount = countWords(translatedText);
+      const deterministicResult = cleanInterviewTranscript(
+        translatedText,
+        {
+          ...cleaningOptions,
+          translateToEnglish: false,
+        },
+        'deterministic'
+      );
+      const cleanedWords = countWords(deterministicResult.cleanedText);
+      const rawWords = countWords(record.transcript);
 
       const latest = recordsRef.current.find((r) => r.id === record.id) || record;
       onUpdateRecord({
         ...latest,
         translatedTranscript: translatedText,
-        translatedWordCount: res.wordCount || countWords(translatedText),
+        translatedWordCount,
         translatedAt: res.translatedAt || new Date().toISOString(),
+        cleanedTranscript: deterministicResult.cleanedText,
+        cleanedWordCount: cleanedWords,
+        removedWordsCount: Math.max(0, rawWords - cleanedWords),
+        preservedPronounsCount: deterministicResult.preservedPronounsCount,
+        cleaningStats: deterministicResult.stats,
+        cleaningStatus: 'cleaned',
       });
       setIsEditingTranslated(false);
       return translatedText;
@@ -261,10 +294,19 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
     }
   };
 
-  // Unified 6-step Clean Text pipeline (uses translated English transcript when available,
-  // or translates first when translateToEnglish is enabled so the Translated Transcript pane stays in sync)
-  const runCleanTextForRecord = async (record: InterviewRecord): Promise<boolean> => {
-    if (!record.transcript) return false;
+  // Exact 3-stage pipeline:
+  // Stage 1: Translate (rawText -> translatedText when translateToEnglish is ON & non-English detected)
+  // Stage 2: Read live active filter toggles (never stale closure)
+  // Stage 3: Deterministic Clean from Translation (translatedText -> cleanedText)
+  const runCleanTextForRecord = async (
+    record: InterviewRecord,
+    opts?: { forceRetranslate?: boolean }
+  ): Promise<boolean> => {
+    const forceRetranslate = Boolean(opts?.forceRetranslate);
+    const latestInitial = recordsRef.current.find((r) => r.id === record.id) || record;
+    const rawText = (latestInitial.transcript || record.transcript || '').trim();
+    if (!rawText) return false;
+
     setCleaningId(record.id);
     setCleanErrors((prev) => {
       if (!prev[record.id]) return prev;
@@ -274,36 +316,73 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
     });
 
     try {
-      let sourceForCleaning = record.translatedTranscript?.trim() || '';
+      // ── STAGE 1: Translate (rawText -> translatedText) ──
+      const stage1Options = cleaningOptionsRef.current;
+      const rawCachedTranslation = (
+        latestInitial.translatedTranscript ||
+        record.translatedTranscript ||
+        ''
+      ).trim();
+
+      const hasValidCachedTranslation =
+        !forceRetranslate &&
+        rawCachedTranslation.length > 0 &&
+        !hasExcessiveCjk(rawCachedTranslation, 0.1) &&
+        !hasUntranslatedEmbeddedCjk(rawCachedTranslation);
+
+      let translatedForCleaning = '';
       let freshlyTranslatedText: string | undefined;
 
-      if (!sourceForCleaning && cleaningOptions.translateToEnglish) {
-        const translated = await translateTranscriptToEnglish(
-          {
-            rawText: record.transcript,
-            fileName: record.fileName,
-          },
-          safePostJson
-        );
-        if (translated.translatedText?.trim()) {
-          sourceForCleaning = translated.translatedText.trim();
-          freshlyTranslatedText = sourceForCleaning;
+      if (stage1Options.translateToEnglish) {
+        if (hasValidCachedTranslation) {
+          translatedForCleaning = rawCachedTranslation;
+        } else if (needsEnglishTranslation(rawText)) {
+          const translated = await translateTranscriptToEnglish(
+            {
+              rawText,
+              fileName: latestInitial.fileName,
+              force: forceRetranslate,
+            },
+            safePostJson
+          );
+          if (translated.translatedText?.trim()) {
+            translatedForCleaning = translated.translatedText.trim();
+            freshlyTranslatedText = translatedForCleaning;
+          }
+        } else {
+          // Pure English raw text -> 0 API calls
+          translatedForCleaning = rawText;
+          freshlyTranslatedText = rawText;
         }
       }
 
-      const effectiveInput = sourceForCleaning || record.transcript;
-      const res = await cleanTranscriptWithPipeline(
+      // ── STAGE 2: Read Current Live Active Filter Toggles ──
+      const activeFilters = cleaningOptionsRef.current;
+
+      // ── STAGE 3: Clean from Translation (translatedText -> cleanedText) ──
+      const effectiveInput =
+        activeFilters.translateToEnglish && translatedForCleaning
+          ? translatedForCleaning
+          : rawText;
+
+      const rawWords = countWords(rawText);
+      const deterministicResult = cleanInterviewTranscript(
+        effectiveInput,
         {
-          rawText: effectiveInput,
-          fileName: record.fileName,
-          options: {
-            ...cleaningOptions,
-            translateToEnglish: sourceForCleaning ? false : cleaningOptions.translateToEnglish,
-          },
+          ...activeFilters,
+          translateToEnglish: false,
         },
-        safePostJson
+        'deterministic'
       );
 
+      setTranslateErrors((prev) => {
+        if (!prev[record.id]) return prev;
+        const next = { ...prev };
+        delete next[record.id];
+        return next;
+      });
+
+      const cleanedWords = countWords(deterministicResult.cleanedText);
       const latest = recordsRef.current.find((r) => r.id === record.id) || record;
       onUpdateRecord({
         ...latest,
@@ -314,11 +393,11 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
               translatedAt: new Date().toISOString(),
             }
           : {}),
-        cleanedTranscript: res.cleanedText,
-        cleanedWordCount: res.cleanedWordCount,
-        removedWordsCount: res.removedWordsCount,
-        preservedPronounsCount: res.preservedPronounsCount,
-        cleaningStats: res.cleaningStats,
+        cleanedTranscript: deterministicResult.cleanedText,
+        cleanedWordCount: cleanedWords,
+        removedWordsCount: Math.max(0, rawWords - cleanedWords),
+        preservedPronounsCount: deterministicResult.preservedPronounsCount,
+        cleaningStats: deterministicResult.stats,
         cleaningStatus: 'cleaned',
         quickCleanedResult: undefined,
         aiCleanedResult: undefined,
@@ -336,18 +415,33 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
   };
 
   const handleBatchClean = async (reCleanAll: boolean) => {
+    // Re-Clean All ALWAYS processes every interview (never skips 'Cleaned & Ready' records)
     const targets = reCleanAll
-      ? eligibleRecords.filter((r) => Boolean(r.transcript))
-      : eligibleRecords.filter((r) => Boolean(r.transcript) && !r.cleanedTranscript);
+      ? eligibleRecords.filter((r) => Boolean(r.transcript?.trim()))
+      : eligibleRecords.filter((r) => Boolean(r.transcript?.trim()) && !r.cleanedTranscript);
 
     if (targets.length === 0) return;
 
     setIsBatchCleaning(true);
-    setBatchProgress({ current: 0, total: targets.length });
+    setBatchProgress({ current: 0, total: targets.length, mode: 'cleaning' });
     try {
-      for (let i = 0; i < targets.length; i++) {
-        setBatchProgress({ current: i + 1, total: targets.length });
-        await runCleanTextForRecord(targets[i]);
+      let index = 0;
+      for (const rec of targets) {
+        index++;
+        const liveOpts = cleaningOptionsRef.current;
+        const willTranslate =
+          liveOpts.translateToEnglish &&
+          needsEnglishTranslation(rec.transcript) &&
+          (reCleanAll ||
+            !rec.translatedTranscript?.trim() ||
+            hasExcessiveCjk(rec.translatedTranscript, 0.1) ||
+            hasUntranslatedEmbeddedCjk(rec.translatedTranscript));
+        setBatchProgress({
+          current: index,
+          total: targets.length,
+          mode: willTranslate ? 'translating' : 'cleaning',
+        });
+        await runCleanTextForRecord(rec, { forceRetranslate: reCleanAll });
       }
     } finally {
       setIsBatchCleaning(false);
@@ -356,10 +450,38 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
   };
 
   const toggleCleaningOption = (key: keyof TranscriptCleaningOptions) => {
-    setCleaningOptions((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
+    const nextOptions: TranscriptCleaningOptions = {
+      ...cleaningOptions,
+      [key]: !cleaningOptions[key],
+    };
+    setCleaningOptions(nextOptions);
+
+    // Immediately re-clean the active record deterministically (zero Gemini API calls)
+    // when toggling any non-translation filter on an already-cleaned transcript.
+    if (key !== 'translateToEnglish' && activeRecord?.cleanedTranscript && activeRecord.transcript) {
+      const sourceText = activeRecord.translatedTranscript?.trim() || activeRecord.transcript;
+      const rawWords = countWords(sourceText);
+      const result = cleanInterviewTranscript(
+        sourceText,
+        {
+          ...nextOptions,
+          translateToEnglish: activeRecord.translatedTranscript?.trim()
+            ? false
+            : nextOptions.translateToEnglish,
+        },
+        'deterministic'
+      );
+      const cleanedWords = countWords(result.cleanedText);
+      onUpdateRecord({
+        ...activeRecord,
+        cleanedTranscript: result.cleanedText,
+        cleanedWordCount: cleanedWords,
+        removedWordsCount: Math.max(0, rawWords - cleanedWords),
+        preservedPronounsCount: result.preservedPronounsCount,
+        cleaningStats: result.stats,
+        cleaningStatus: 'cleaned',
+      });
+    }
   };
 
   const handleCopyCleaned = async (text: string) => {
@@ -387,13 +509,16 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
   };
 
   const activeRawWordCount = activeRecord
-    ? activeRecord.wordCount || countWords(activeRecord.transcript || '')
+    ? countWords(activeRecord.transcript || '') || activeRecord.wordCount || 0
+    : 0;
+  const activeTranslatedWordCount = activeRecord?.translatedTranscript
+    ? countWords(activeRecord.translatedTranscript)
     : 0;
   const activeCleanedWordCount = activeRecord?.cleanedTranscript
-    ? activeRecord.cleanedWordCount ?? countWords(activeRecord.cleanedTranscript)
+    ? countWords(activeRecord.cleanedTranscript)
     : 0;
   const activeRemovedWordCount = activeRecord?.cleanedTranscript
-    ? activeRecord.removedWordsCount ?? Math.max(0, activeRawWordCount - activeCleanedWordCount)
+    ? Math.max(0, activeRawWordCount - activeCleanedWordCount)
     : 0;
   const activePronounsCount = activeRecord?.cleanedTranscript
     ? activeRecord.preservedPronounsCount ?? countPreservedPronouns(activeRecord.cleanedTranscript)
@@ -405,15 +530,15 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
       <div className="bg-[#F2F5F3] rounded-[32px] p-5 sm:p-7 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#DDF3ED] text-[#4FA896] flex items-center justify-center shrink-0">
-              <AssistantIcon className="w-6 h-6" />
+            <div className="w-12 h-12 rounded-2xl border-0 bg-[#EAF1FA] text-[#528BCA] dark:bg-[#22d3ee]/10 dark:text-[#22d3ee] flex items-center justify-center shrink-0">
+              <BrushCleaning className="w-6 h-6" strokeWidth={1.75} />
             </div>
             <div>
               <div className="flex items-center gap-3 flex-wrap">
                 <h2 className="font-heading text-2xl sm:text-[32px] leading-tight font-medium text-[#1C1B1F] tracking-[-0.01em]">
                   Step 2: Clean Text
                 </h2>
-                <span className="px-3.5 py-1 rounded-full text-xs font-medium text-[#133830] bg-[#DDF3ED] tabular-nums">
+                <span className="px-3.5 py-1 rounded-full text-xs font-medium bg-[#E8F6F2] text-[#2F7A6B] dark:bg-[#4ade80]/12 dark:text-[#4ade80] dark:border dark:border-[#4ade80]/20 tabular-nums">
                   {cleanedRecords.length} of {eligibleRecords.length} cleaned
                 </span>
               </div>
@@ -435,12 +560,13 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span>
-                      Cleaning ({batchProgress?.current ?? 1}/{batchProgress?.total ?? pendingCount})...
+                      {batchProgress?.mode === 'translating' ? 'Translating' : 'Cleaning'} interview{' '}
+                {batchProgress?.current ?? 1} of {batchProgress?.total ?? pendingCount}...
                     </span>
                   </>
                 ) : (
                   <>
-                    <AssistantIcon className="w-4 h-4" />
+                    <BrushCleaning className="w-4 h-4" strokeWidth={1.75} />
                     <span className="tabular-nums">Clean All ({pendingCount})</span>
                   </>
                 )}
@@ -481,7 +607,8 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>
-                    Re-Cleaning ({batchProgress?.current ?? 1}/{batchProgress?.total ?? eligibleRecords.length})...
+                    {batchProgress?.mode === 'translating' ? 'Translating' : 'Re-Cleaning'} interview{' '}
+                  {batchProgress?.current ?? 1} of {batchProgress?.total ?? eligibleRecords.length}...
                   </span>
                 </>
               ) : (
@@ -516,7 +643,8 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
             </span>
             {(
               [
-                { key: 'removeInterviewer', label: 'Remove Interviewer & Questions' },
+                { key: 'removeInterviewer', label: 'Interviewer Turns' },
+                { key: 'removeQuestions', label: 'Questions' },
                 { key: 'removeFillers', label: 'Fillers & Crutches' },
                 { key: 'removePhatic', label: 'Phatics' },
                 { key: 'removeNoise', label: 'Noise & Duplicates' },
@@ -592,7 +720,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                     const isSelected = r.id === activeRecord?.id;
                     const isCleaned = Boolean(r.cleanedTranscript);
                     const isThisCleaning = cleaningId === r.id;
-                    const wordTotal = r.wordCount || countWords(r.transcript || '');
+                    const wordTotal = countWords(r.transcript || '') || r.wordCount || 0;
                     const metaText = `${r.folderName || 'Uploaded recording'} · ${wordTotal} words`;
 
                     return (
@@ -777,13 +905,17 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                     <button
                       type="button"
                       disabled={isRunningActive || isBatchCleaning}
-                      onClick={() => runCleanTextForRecord(activeRecord)}
+                      onClick={() =>
+                        runCleanTextForRecord(activeRecord, {
+                          forceRetranslate: Boolean(activeRecord.cleanedTranscript),
+                        })
+                      }
                       className="md3-btn-primary inline-flex items-center gap-1.5 px-5 py-2 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
                     >
                       {isRunningActive ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Cleaning...</span>
+                          <span>{activeRecord.cleanedTranscript ? 'Re-cleaning...' : 'Cleaning...'}</span>
                         </>
                       ) : activeRecord.cleanedTranscript ? (
                         <>
@@ -792,7 +924,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                         </>
                       ) : (
                         <>
-                          <AssistantIcon className="w-4 h-4" />
+                          <BrushCleaning className="w-4 h-4" strokeWidth={1.75} />
                           <span>Clean Transcript</span>
                         </>
                       )}
@@ -812,7 +944,9 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                         </strong>
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span>-{activeRemovedWordCount} removed</span>
+                      <span>
+                      {activeRemovedWordCount > 0 ? `-${activeRemovedWordCount} removed` : '0 removed'}
+                    </span>
                       {getPreservedPronounBadges(activeRecord.cleanedTranscript).length > 0 && (
                         <>
                           <span aria-hidden="true">·</span>
@@ -858,7 +992,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                       <span className="text-xs font-medium text-[#444846] tabular-nums">
                         {activeRawWordCount} raw words
                         {activeRecord.translatedTranscript
-                          ? ` · ${activeRecord.translatedWordCount ?? countWords(activeRecord.translatedTranscript)} translated words`
+                          ? ` · ${activeTranslatedWordCount} translated words`
                           : ''}
                       </span>
                     </button>
@@ -909,7 +1043,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                             </h4>
                             {activeRecord.translatedTranscript && (
                               <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#DDF3ED] text-[#133830] tabular-nums shrink-0">
-                                {activeRecord.translatedWordCount ?? countWords(activeRecord.translatedTranscript)} words
+                                {activeTranslatedWordCount} words
                               </span>
                             )}
                           </div>
@@ -1044,7 +1178,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                                 onClick={() => runCleanTextForRecord(activeRecord)}
                                 className="min-h-[32px] inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#DDF3ED] hover:bg-[#96D6C7]/60 text-[#133830] font-medium cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap"
                               >
-                                <AssistantIcon className="w-3 h-3" />
+                                <BrushCleaning className="w-3.5 h-3.5 text-[#528BCA]" strokeWidth={1.75} />
                                 <span>{activeRecord.cleanedTranscript ? 'Re-Clean from Translation' : 'Clean from Translation'}</span>
                               </button>
                             </div>
@@ -1108,7 +1242,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                     <div className="rounded-3xl bg-[#FDFCF8] p-5 shadow-sm">
                       <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 mb-3 border-b border-[#D5DDD8]">
                         <div className="flex items-center gap-2">
-                          <AssistantIcon className="w-4 h-4 text-[#4FA896] shrink-0" />
+                          <BrushCleaning className="w-4 h-4 text-[#528BCA] shrink-0" strokeWidth={1.75} />
                           <span className="font-heading text-lg font-medium text-[#1C1B1F]">Cleaned Transcript</span>
                         </div>
                         <div className="text-xs text-[#444846] tabular-nums">
@@ -1116,7 +1250,9 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                             <span>Running 6-step Clean Text pipeline...</span>
                           ) : activeRecord.cleanedTranscript ? (
                             <span>
-                              {activeCleanedWordCount} words · -{activeRemovedWordCount} removed · {activePronounsCount} pronouns preserved
+                              {activeCleanedWordCount} words ·{' '}
+                        {activeRemovedWordCount > 0 ? `-${activeRemovedWordCount} removed` : '0 removed'}{' '}
+                        · {activePronounsCount} pronouns preserved
                             </span>
                           ) : activeError ? (
                             <span className="text-[#7A3A36] font-semibold">Cleaning failed</span>
@@ -1155,7 +1291,7 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                         </div>
                       ) : (
                         <div className="py-12 text-center space-y-2.5">
-                          <AssistantIcon className="w-8 h-8 text-[#96D6C7] mx-auto" />
+                          <BrushCleaning className="w-8 h-8 text-[#528BCA] mx-auto" strokeWidth={1.75} />
                           <h4 className="text-lg font-bold text-[#292524]">
                             Ready to clean this transcript
                           </h4>

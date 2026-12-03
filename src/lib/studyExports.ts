@@ -11,6 +11,12 @@ import {
   resolveTierThresholds,
   type CrossAnalysisComputedRow,
 } from '../domain/adkotm/CrossAnalysisEngine';
+import {
+  buildDynamicEmpathyProfile,
+  computeCohortAwarenessSummaries,
+  computeProductBrandTaxonomy,
+  discoverDynamicSegments,
+} from './cohortAnalytics';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Minimal Pure-TypeScript OOXML .xlsx Generator (STORE ZIP + Live Formulas)
@@ -714,6 +720,33 @@ export function buildStep4DossierXlsxWorkbook(
     colWidths: [30, 12, 26, 26, 52, 16, 26],
   };
 
+  // Tab 6: Cohort & Product-Brand Empathy Synthesis
+  const cohortSummaries = computeCohortAwarenessSummaries(verified);
+  const productBuckets = computeProductBrandTaxonomy(verified);
+  const cohortRows: (string | number | XlsxCell)[][] = [
+    ['Audience Cohort', 'Verified Count', 'With Awareness', 'Without Awareness', 'With Awareness %', 'Top Residential Areas [RL]', 'Top Spending Tiers'],
+    ...cohortSummaries.map((c) => [
+      c.cohort,
+      { v: c.total, style: 'number' as const },
+      { v: c.withAwareness, style: 'number' as const },
+      { v: c.withoutAwareness, style: 'number' as const },
+      { v: c.withAwarenessPct / 100, style: 'percent' as const },
+      c.topResidentialAreas.map((r) => `${r.label} (${r.count})`).join(', ') || '—',
+      c.topSpendingTiers.map((s) => `${s.label} (${s.count})`).join(', ') || '—',
+    ]),
+    [''],
+    ['Product Category (O)', 'Interviews', 'Share %', 'Paired Brands [PP1]', 'Key Items', '', ''],
+    ...productBuckets.map((pb) => [
+      pb.bucket,
+      { v: pb.count, style: 'number' as const },
+      { v: pb.pct / 100, style: 'percent' as const },
+      pb.brands.map((b) => `${b.brand} (${b.count})`).join(', ') || '—',
+      pb.items.map((it) => `${it.label} (${it.count})`).join(', ') || '—',
+      '',
+      '',
+    ]),
+  ];
+
   return buildXlsxBytes([
     { name: 'Executive Overview', rows: execRows, colWidths: [36, 20, 42] },
     step3Sheet,
@@ -726,6 +759,11 @@ export function buildStep4DossierXlsxWorkbook(
       name: 'Formulas & Weights',
       rows: formulasRows,
       colWidths: [26, 14, 10, 10, 10, 10, 10, 10, 13, 13, 13, 15, 15, 15, 40],
+    },
+    {
+      name: 'Cohort & Brand Synthesis',
+      rows: cohortRows,
+      colWidths: [24, 15, 15, 18, 16, 32, 26],
     },
     evidenceSheet,
   ]);
@@ -1002,12 +1040,100 @@ function renderStep4DossierHtml(
     )
     .join('');
 
+  const cohortSummaries = computeCohortAwarenessSummaries(verified);
+  const productBuckets = computeProductBrandTaxonomy(verified);
+  const dynamicSegs = discoverDynamicSegments(verified).filter((s) => s.id !== 'ALL');
+  const exportSegIds = dynamicSegs.length > 0 ? dynamicSegs.map((s) => s.id) : ['ALL'];
+  const empathyProfiles = exportSegIds.map((segId) =>
+    buildDynamicEmpathyProfile(verified, segId)
+  );
+
+  const empathyHtml = empathyProfiles
+    .map((prof) => {
+      const renderList = (items: string[]) =>
+        `<ul style="margin:4px 0 0 16px;padding:0;font-size:11px;color:#1E293B;">${items
+          .map((it) => `<li style="margin-bottom:3px;">${htmlEscape(it)}</li>`)
+          .join('')}</ul>`;
+      const renderBranches = (branches: typeof prof.awarenessTree.withAwarenessBranches) =>
+        `<ul style="margin:4px 0 0 16px;padding:0;font-size:11px;color:#1E293B;">${branches
+          .map(
+            (b) =>
+              `<li style="margin-bottom:4px;"><strong>${htmlEscape(b.label)}</strong>${
+                b.count > 0 ? ` (${b.count})` : ''
+              }${
+                b.children && b.children.length > 0
+                  ? ` → ${b.children.map((ch) => htmlEscape(ch.label)).join(', ')}`
+                  : ''
+              }</li>`
+          )
+          .join('')}</ul>`;
+
+      return `<div class="card">
+        <h3 style="margin:0 0 8px;font-size:15px;color:#1E293B;">Empathy Map &amp; Awareness Tree — ${htmlEscape(prof.segmentLabel)} (${prof.recordCount} Verified)</h3>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+          <tr>
+            <td style="width:50%;vertical-align:top;padding:8px;background:#F2F5F3;border:4px solid #FFFFFF;"><strong>SAYS</strong>${renderList(prof.empathyMap.says)}</td>
+            <td style="width:50%;vertical-align:top;padding:8px;background:#F2F5F3;border:4px solid #FFFFFF;"><strong>THINKS</strong>${renderList(prof.empathyMap.thinks)}</td>
+          </tr>
+          <tr>
+            <td style="width:50%;vertical-align:top;padding:8px;background:#F2F5F3;border:4px solid #FFFFFF;"><strong>FEELS</strong>${renderList(prof.empathyMap.feels)}</td>
+            <td style="width:50%;vertical-align:top;padding:8px;background:#F2F5F3;border:4px solid #FFFFFF;"><strong>DOES</strong>${renderList(prof.empathyMap.does)}</td>
+          </tr>
+          <tr>
+            <td style="width:50%;vertical-align:top;padding:8px;background:#FDF4F3;border:4px solid #FFFFFF;"><strong>PAINS</strong>${renderList(prof.empathyMap.pains)}</td>
+            <td style="width:50%;vertical-align:top;padding:8px;background:#F2FBF8;border:4px solid #FFFFFF;"><strong>GAINS</strong>${renderList(prof.empathyMap.gains)}</td>
+          </tr>
+        </table>
+        <table style="width:100%;border-collapse:collapse;">
+          <tr>
+            <td style="width:50%;vertical-align:top;padding:8px;background:#E8F6F2;border:4px solid #FFFFFF;"><strong>With Awareness (${prof.awarenessTree.withAwarenessCount})</strong>${renderBranches(prof.awarenessTree.withAwarenessBranches)}</td>
+            <td style="width:50%;vertical-align:top;padding:8px;background:#FDF7E2;border:4px solid #FFFFFF;"><strong>Without Awareness (${prof.awarenessTree.withoutAwarenessCount})</strong>${renderBranches(prof.awarenessTree.withoutAwarenessBranches)}</td>
+          </tr>
+        </table>
+      </div>`;
+    })
+    .join('');
+
+  const cohortTableRows = cohortSummaries
+    .map(
+      (c) => `<tr>
+        <td style="padding:7px 10px;border-bottom:1px solid #E2E6E4;font-weight:700;">${htmlEscape(c.cohort)}</td>
+        <td style="padding:7px 10px;border-bottom:1px solid #E2E6E4;text-align:right;">${c.total}</td>
+        <td style="padding:7px 10px;border-bottom:1px solid #E2E6E4;color:#2F7A6B;font-weight:600;">${c.withAwareness} (${c.withAwarenessPct}%)</td>
+        <td style="padding:7px 10px;border-bottom:1px solid #E2E6E4;color:#8F6D0A;font-weight:600;">${c.withoutAwareness} (${c.withoutAwarenessPct}%)</td>
+        <td style="padding:7px 10px;border-bottom:1px solid #E2E6E4;font-size:11px;">${htmlEscape(c.topResidentialAreas.map((r) => `${r.label} (${r.count})`).join(', ') || '—')}</td>
+      </tr>`
+    )
+    .join('');
+
+  const productTableRows = productBuckets
+    .map(
+      (pb) => `<tr>
+        <td style="padding:7px 10px;border-bottom:1px solid #E2E6E4;font-weight:700;">${htmlEscape(pb.bucket)}</td>
+        <td style="padding:7px 10px;border-bottom:1px solid #E2E6E4;text-align:right;">${pb.count} (${pb.pct}%)</td>
+        <td style="padding:7px 10px;border-bottom:1px solid #E2E6E4;font-size:11px;">${htmlEscape(pb.brands.map((b) => `${b.brand} (${b.count})`).join(', ') || '—')}</td>
+      </tr>`
+    )
+    .join('');
+
   const step4Html = `
     <div class="card">
       <h2 style="margin:0 0 6px;font-size:17px;color:#1E293B;">Step 4 · ${htmlEscape(activeFormula.name)} Tier Distribution</h2>
       <p style="margin:0 0 12px;font-size:12px;color:#64748B;">${htmlEscape(activeFormula.description)}</p>
       ${buildSvgHorizontalBars(tierItems, '#528BCA')}
     </div>
+    <div class="card">
+      <h2 style="margin:0 0 10px;font-size:16px;color:#1E293B;">Cohort Gut Health Awareness &amp; Product-Brand Pairing</h2>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:12px;">
+        <thead><tr style="background:#F2F5F3;color:#64748B;text-align:left;"><th style="padding:7px 10px;">Cohort</th><th style="padding:7px 10px;text-align:right;">Total</th><th style="padding:7px 10px;">With Awareness</th><th style="padding:7px 10px;">Without Awareness</th><th style="padding:7px 10px;">Residential Districts [RL]</th></tr></thead>
+        <tbody>${cohortTableRows}</tbody>
+      </table>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;">
+        <thead><tr style="background:#F2F5F3;color:#64748B;text-align:left;"><th style="padding:7px 10px;">Product Bucket (O)</th><th style="padding:7px 10px;text-align:right;">Interviews</th><th style="padding:7px 10px;">Paired Brands [PP1]</th></tr></thead>
+        <tbody>${productTableRows}</tbody>
+      </table>
+    </div>
+    ${empathyHtml}
     <div class="card">
       <h2 style="margin:0 0 10px;font-size:16px;color:#1E293B;">Scoring Formulas &amp; Weight Models (${formulas.length})</h2>
       <table style="width:100%;border-collapse:collapse;font-size:12px;">

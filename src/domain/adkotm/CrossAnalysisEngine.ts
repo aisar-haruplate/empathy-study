@@ -11,6 +11,10 @@ import {
   recordMatchesNormalizedSignal,
 } from '../../lib/decodeAnalytics';
 import { splitVenueLocations } from '../../lib/designSystem';
+import {
+  isChildDescriptorNotParticipantRole,
+  normalizeParticipantRoleToFR,
+} from '../../lib/adkotmCopilot';
 
 export interface DimensionScoreDetail {
   dimension: ADKOTMDimensionKey;
@@ -31,6 +35,7 @@ export interface CrossAnalysisComputedRow {
   evaluation: GenericCrossAnalysisEvaluation;
   signals: {
     FR: string | null;
+    householdContext: string | null;
     RL: string | null;
     AW: string | null;
     PP: string | null;
@@ -231,12 +236,13 @@ export function resolveTierThresholds(formula: CrossAnalysisFormula): number[] {
 
 function scoreDemographic(signals: {
   FR: string | null;
+  householdContext: string | null;
   RL: string | null;
   age: string | null;
   gender: string | null;
   education: string | null;
 }): { strength: number | null; summary: string | null } {
-  const parts = [signals.FR, signals.RL].filter(Boolean) as string[];
+  const parts = [signals.FR, signals.householdContext, signals.RL].filter(Boolean) as string[];
   const extras = [signals.age, signals.gender, signals.education].filter(Boolean) as string[];
   if (parts.length === 0 && extras.length === 0) {
     return { strength: null, summary: null };
@@ -264,12 +270,14 @@ function scoreDemographic(signals: {
   } else if (signals.FR) {
     // Role stated without residential location
     if (/mum|mother|dad|father|parent/i.test(frLower)) {
-      strength = 0.58;
-    } else if (/elderly|senior|retiree/i.test(frLower)) {
+      strength = signals.householdContext ? 0.62 : 0.58;
+    } else if (/elderly|senior|retiree|grandparent/i.test(frLower)) {
       strength = 0.52;
     } else {
       strength = 0.5;
     }
+  } else if (signals.householdContext) {
+    strength = 0.48;
   } else {
     strength = 0.4;
   }
@@ -425,24 +433,25 @@ function extractVerbatimEvidence(record: InterviewRecord): VerbatimEvidenceItem[
     items.push({ dimension, subLabel, quote: cleaned });
   };
 
-  // 1. Human-verified fieldStates evidence_quote from Step 3
+  // 1. Strictly Human-Verified fieldStates (ACCEPTED or MANUAL only — never STAGED drafts or REJECTED)
   const fieldStates = record.adkotmDecode?.fieldStates;
-  if (fieldStates) {
-    for (const [fieldPath, state] of Object.entries(fieldStates)) {
-      if (!state || state.status === 'REJECTED') continue;
+  const fsEntries = fieldStates ? Object.entries(fieldStates) : [];
+  if (fsEntries.length > 0) {
+    for (const [fieldPath, state] of fsEntries) {
+      if (!state || (state.status !== 'ACCEPTED' && state.status !== 'MANUAL')) continue;
       if (state.evidence_quote) {
         const dim = inferDimensionFromCodeOrField(fieldPath);
         const label = fieldPath.includes('.') ? fieldPath.split('.')[1] : fieldPath;
         pushUnique(dim, label, state.evidence_quote);
       }
     }
-  }
-
-  // 2. Coded evidenceQuotes from adkotmDecode
-  const evidenceQuotes = record.adkotmDecode?.evidenceQuotes || [];
-  for (const h of evidenceQuotes) {
-    const dim = inferDimensionFromCodeOrField(h.code || h.field);
-    pushUnique(dim, h.code || h.field || dim, h.quote);
+  } else {
+    // 2. Legacy coded evidenceQuotes fallback (only for records predating fieldStates)
+    const evidenceQuotes = record.adkotmDecode?.evidenceQuotes || [];
+    for (const h of evidenceQuotes) {
+      const dim = inferDimensionFromCodeOrField(h.code || h.field);
+      pushUnique(dim, h.code || h.field || dim, h.quote);
+    }
   }
 
   // 3. Fallback: key coded statements stored inside decode sections
@@ -498,7 +507,17 @@ export class CrossAnalysisEngine {
     const d = record.adkotmDecode;
     const matchedSession = record.folderName ? this.sessionsByFolder.get(record.folderName) : undefined;
 
-    const FR = cleanVal(d?.postAnalysisCodes?.FR) || cleanVal(d?.demographic?.familyRole);
+    const profileFR = normalizeParticipantRoleToFR(d?.participantProfile?.participantRole);
+    const rawFR = cleanVal(d?.postAnalysisCodes?.FR) || cleanVal(d?.demographic?.familyRole);
+    const FR =
+      profileFR ||
+      (rawFR && !isChildDescriptorNotParticipantRole(rawFR)
+        ? normalizeParticipantRoleToFR(rawFR) || rawFR
+        : null);
+    const householdContext =
+      cleanVal(d?.participantProfile?.householdContext) ||
+      cleanVal(d?.demographic?.childProfile) ||
+      cleanVal(d?.demographic?.householdComposition);
     const RL =
       cleanVal(d?.postAnalysisCodes?.RL) ||
       cleanVal(d?.demographic?.residentialLocation) ||
@@ -535,6 +554,7 @@ export class CrossAnalysisEngine {
 
     return {
       FR,
+      householdContext,
       RL,
       AW,
       PP,

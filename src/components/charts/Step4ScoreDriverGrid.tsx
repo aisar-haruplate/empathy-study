@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, TrendingUp } from 'lucide-react';
+import { ChartPngButton } from '../ui/ExportableChartCard';
+import { exportElementAsPng } from '../../lib/chartExport';
 import type { ADKOTMDimensionKey, CrossAnalysisFormula, InterviewRecord } from '../../types';
 import {
   computeTraceableDimensionDataset,
@@ -122,27 +124,66 @@ const ScoreDriverCard: React.FC<ScoreDriverCardProps> = ({
     { durationMs: 700, staggerTailMs: 260, disableAnimation }
   );
 
+  const cardElRef = useRef<HTMLDivElement | null>(null);
+  const [savingPng, setSavingPng] = useState(false);
+
+  const setCombinedRef = (node: HTMLDivElement | null) => {
+    cardElRef.current = node;
+    cardRevealRef(node);
+  };
+
+  const handleExportPng = async () => {
+    setSavingPng(true);
+    await exportElementAsPng(cardElRef.current, `step4-driver-${dimension}-${meta.title}`);
+    setSavingPng(false);
+  };
+
   return (
     <div
-      ref={cardRevealRef}
+      ref={setCombinedRef}
+      data-exportable-chart="true"
+      data-export-name={`step4-driver-${dimension}-${meta.title}`}
       className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl p-6 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md flex flex-col gap-4"
     >
       {/* Card Header */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <span
-            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] uppercase tracking-[0.08em] font-semibold border"
-            style={{
-              backgroundColor: meta.bg,
-              color: meta.text,
-              borderColor: meta.border,
-            }}
+            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] uppercase tracking-[0.08em] font-semibold ${meta.badgeClass}`}
           >
             {meta.badge}
           </span>
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold tabular-nums bg-[#F2F5F3] text-[#1E293B] border border-[#E2E6E4]">
-            Formula Weight: {weightPct}%
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold tabular-nums border-0 bg-[#F2F5F3] text-[#1E293B] dark:bg-white/[0.08]! dark:text-[#F8FAFC]!">
+              Formula Weight: {weightPct}%
+            </span>
+            <ChartPngButton
+              exportName={`step4-driver-${dimension}-${meta.title}`}
+              chartSpec={() => {
+                const topDrivers = drivers.slice(0, 8);
+                const tierNames = Array.from(
+                  new Set(topDrivers.flatMap((d) => d.tierCounts.map((tc) => tc.tier)))
+                );
+                return {
+                  title: `${meta.badge} — ${meta.title}`,
+                  subtitle: `Formula Weight: ${weightPct}% · Stacked by Tier`,
+                  type: 'stackedBar',
+                  labels: topDrivers.map((d) => d.item.label),
+                  datasets: tierNames.map((tName) => ({
+                    label: tName,
+                    data: topDrivers.map(
+                      (d) => d.tierCounts.find((tc) => tc.tier === tName)?.count || 0
+                    ),
+                    backgroundColor:
+                      topDrivers
+                        .flatMap((d) => d.tierCounts)
+                        .find((tc) => tc.tier === tName)?.color || '#528BCA',
+                  })),
+                  xAxisTitle: 'Interviews',
+                };
+              }}
+            />
+          </div>
         </div>
 
         <h4 className="font-heading text-base font-semibold tracking-tight text-[#1E293B]">
@@ -213,7 +254,7 @@ const ScoreDriverCard: React.FC<ScoreDriverCardProps> = ({
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="inline-flex items-center gap-1.5 min-w-0">
                       {d.shortCode !== dimension && (
-                        <span className="px-1.5 py-0.5 rounded-md text-[10px] font-heading font-semibold bg-[#FFFFFF] text-[#528BCA] border border-[#E2E6E4] shrink-0 leading-none">
+                        <span className="px-1.5 py-0.5 rounded-md text-[10px] font-heading font-semibold border-0 bg-white text-[#528BCA] dark:bg-[#528BCA]/20! dark:text-[#7FB3EB]! dark:border-0! dark:shadow-none! dark:backdrop-blur-none! shrink-0 leading-none">
                           {d.shortCode}
                         </span>
                       )}
@@ -224,10 +265,10 @@ const ScoreDriverCard: React.FC<ScoreDriverCardProps> = ({
 
                     <div className="flex items-center gap-2 shrink-0 tabular-nums">
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border-0 ${
                           isPositiveLift
-                            ? 'bg-[#EEF4FB] text-[#528BCA] border border-[#528BCA]/30'
-                            : 'bg-[#FFFFFF] text-[#64748B] border border-[#E2E6E4]'
+                            ? 'bg-[#EAF1FA] text-[#356399] dark:bg-[#4ade80]/15! dark:text-[#4ade80]!'
+                            : 'bg-white text-[#64748B] dark:bg-white/[0.08]! dark:text-[#94A3B8]! dark:border-0! dark:shadow-none! dark:backdrop-blur-none!'
                         }`}
                       >
                         {animLift >= 0 ? `+${animLift}` : animLift} pts lift · {lerpInt(d.avgScore, p)} avg
@@ -474,7 +515,7 @@ export const Step4ScoreDriverGrid: React.FC<Step4ScoreDriverGridProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectItem(d.item)}
-                  className="border-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFFFFF] text-[#1E293B] font-medium cursor-pointer transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
+                  className="border-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFFFFF] text-[#1E293B] dark:bg-white/[0.08]! dark:text-[#F8FAFC]! dark:border-0! font-medium cursor-pointer transition-colors shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
                 >
                   <span className="font-semibold">{d.item.label}</span>
                   <span className="text-[#64748B]">[{d.shortCode}]</span>

@@ -292,6 +292,75 @@ export const KlangValleyMap: React.FC<KlangValleyMapProps> = ({ records, embedde
               <option value="Low">Low</option>
             </select>
           </div>
+          <div className="inline-flex items-center gap-1" data-export-ignore="true">
+            <button
+              type="button"
+              onClick={async (e) => {
+                const btn = e.currentTarget;
+                const { copyStandardChartToClipboard } = await import('../../lib/sheetsChartExport');
+                const res = await copyStandardChartToClipboard(
+                  {
+                    title:
+                      locationMode === 'residence'
+                        ? 'Fieldwork Participants by Residential Area [RL]'
+                        : 'Fieldwork Participants by Interview Venue [IL]',
+                    subtitle: `${filteredClusters.length} locations`,
+                    type: 'horizontalBar',
+                    labels: filteredClusters.map((c) => c.displayName),
+                    datasets: [
+                      {
+                        label: 'Participants',
+                        data: filteredClusters.map((c) => c.records.length),
+                        backgroundColor: '#528BCA',
+                      },
+                    ],
+                    xAxisTitle: 'Participants',
+                  },
+                  `step3-fieldwork-map-${locationMode}`
+                );
+                if (res === 'copied') {
+                  btn.textContent = 'Copied';
+                  setTimeout(() => {
+                    btn.textContent = 'Copy';
+                  }, 2000);
+                }
+              }}
+              title="Copy chart image to clipboard"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium border-0 bg-[#F2F5F3] text-[#444846] hover:bg-[#EAF1FA] hover:text-[#528BCA] dark:bg-white/[0.06]! dark:text-[#94A3B8]! dark:hover:text-[#7FB3EB]! cursor-pointer transition-colors"
+            >
+              Copy
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const { downloadStandardChartPng } = await import('../../lib/sheetsChartExport');
+                await downloadStandardChartPng(
+                  {
+                    title:
+                      locationMode === 'residence'
+                        ? 'Fieldwork Participants by Residential Area [RL]'
+                        : 'Fieldwork Participants by Interview Venue [IL]',
+                    subtitle: `${filteredClusters.length} locations`,
+                    type: 'horizontalBar',
+                    labels: filteredClusters.map((c) => c.displayName),
+                    datasets: [
+                      {
+                        label: 'Participants',
+                        data: filteredClusters.map((c) => c.records.length),
+                        backgroundColor: '#528BCA',
+                      },
+                    ],
+                    xAxisTitle: 'Participants',
+                  },
+                  `step3-fieldwork-map-${locationMode}`
+                );
+              }}
+              title="Download PNG image"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium border-0 bg-[#F2F5F3] text-[#444846] hover:bg-[#EAF1FA] hover:text-[#528BCA] dark:bg-white/[0.06]! dark:text-[#94A3B8]! dark:hover:text-[#7FB3EB]! cursor-pointer transition-colors"
+            >
+              PNG
+            </button>
+          </div>
         </div>
       </div>
 

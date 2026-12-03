@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -16,7 +16,10 @@ import {
 import type { ADKOTMDimensionKey, InterviewRecord } from '../../types';
 import { AdkotmAnalyticsEngine } from '../../domain/adkotm';
 import { stripRecordingExtension } from '../../lib/adkotmCopilot';
+import { ADKOTM_COLORS } from '../../lib/adkotmColors';
 import { SlidingPillTabs } from '../ui/SlidingPillTabs';
+import { ChartPngButton } from '../ui/ExportableChartCard';
+import { exportElementAsPng } from '../../lib/chartExport';
 import { lerpInt, useChartReveal } from '../../hooks/useChartReveal';
 
 interface AdkotmDistributionViewProps {
@@ -47,11 +50,11 @@ export const DIMENSIONS: Record<DimensionKey, DimensionMeta> = {
     key: 'A',
     name: 'Activity (A)',
     fullName: 'Activities & Behaviour',
-    color: '#4FA896',
-    barTextColor: '#FFFFFF',
-    bgLight: 'bg-[#DDF3ED]',
-    borderLight: 'border-[#96D6C7]',
-    textDark: 'text-[#133830]',
+    color: ADKOTM_COLORS.A.hexLight,
+    barTextColor: ADKOTM_COLORS.A.barTextColor,
+    bgLight: 'bg-[#E8F6F2] dark:bg-[#4FA896]/18!',
+    borderLight: 'border-0',
+    textDark: 'text-[#2F7A6B] dark:text-[#96D6C7]!',
     icon: Activity,
     description: 'Daily routines, shopping behaviour, eating context & food prep',
     subfields: ['Daily Routine', 'Shopping Behaviour', 'Food Consumption', 'Food Preparation', 'Eating Context'],
@@ -60,11 +63,11 @@ export const DIMENSIONS: Record<DimensionKey, DimensionMeta> = {
     key: 'D',
     name: 'Demographic (D)',
     fullName: 'Demographics & Drivers',
-    color: '#528BCA',
-    barTextColor: '#FFFFFF',
-    bgLight: 'bg-[#DCE8F7]',
-    borderLight: 'border-[#528BCA]/45',
-    textDark: 'text-[#132B47]',
+    color: ADKOTM_COLORS.D.hexLight,
+    barTextColor: ADKOTM_COLORS.D.barTextColor,
+    bgLight: 'bg-[#EEF0FC] dark:bg-[#7E8CE0]/20!',
+    borderLight: 'border-0',
+    textDark: 'text-[#4956A8] dark:text-[#A5B4FC]!',
     icon: Users,
     description: 'Family role (Mum, Dad, Elderly), residential location, age & household',
     subfields: ['Family Role (FR)', 'Location (RL)', 'Age Bracket', 'Gender', 'Household'],
@@ -73,11 +76,11 @@ export const DIMENSIONS: Record<DimensionKey, DimensionMeta> = {
     key: 'K',
     name: 'Knowledge (K)',
     fullName: 'Knowledge & Awareness',
-    color: '#E5B822',
-    barTextColor: '#3B2E00',
-    bgLight: 'bg-[#FDF3C7]',
-    borderLight: 'border-[#F7D147]',
-    textDark: 'text-[#3B2E00]',
+    color: ADKOTM_COLORS.K.hexLight,
+    barTextColor: ADKOTM_COLORS.K.barTextColor,
+    bgLight: 'bg-[#EAF1FA] dark:bg-[#528BCA]/20!',
+    borderLight: 'border-0',
+    textDark: 'text-[#356399] dark:text-[#7FB3EB]!',
     icon: BookOpen,
     description: 'Awareness on gut health, probiotics, and understanding level',
     subfields: ['Gut Health Awareness (AW)', 'Awareness Level', 'Understanding Summary'],
@@ -86,11 +89,11 @@ export const DIMENSIONS: Record<DimensionKey, DimensionMeta> = {
     key: 'O',
     name: 'Object (O)',
     fullName: 'Objects & Products',
-    color: '#96D6C7',
-    barTextColor: '#133830',
-    bgLight: 'bg-[#DDF3ED]',
-    borderLight: 'border-[#96D6C7]',
-    textDark: 'text-[#133830]',
+    color: ADKOTM_COLORS.O.hexLight,
+    barTextColor: ADKOTM_COLORS.O.barTextColor,
+    bgLight: 'bg-[#FDF7E2] dark:bg-[#F7D147]/15!',
+    borderLight: 'border-0',
+    textDark: 'text-[#8F6D0A] dark:text-[#F7D147]!',
     icon: Package,
     description: 'Products purchased, brands, food vs supplement solutions',
     subfields: ['Products Purchased (PP)', 'Brand Preferences (PP1)', 'Food Products', 'Supplements', 'Actions to Solve'],
@@ -99,11 +102,11 @@ export const DIMENSIONS: Record<DimensionKey, DimensionMeta> = {
     key: 'T',
     name: 'Time (T)',
     fullName: 'Time & Context',
-    color: '#7C8CE0',
-    barTextColor: '#FFFFFF',
-    bgLight: 'bg-[#DCE8F7]',
-    borderLight: 'border-[#7C8CE0]/50',
-    textDark: 'text-[#132B47]',
+    color: ADKOTM_COLORS.T.hexLight,
+    barTextColor: ADKOTM_COLORS.T.barTextColor,
+    bgLight: 'bg-[#FBECEB] dark:bg-[#D97A75]/20!',
+    borderLight: 'border-0',
+    textDark: 'text-[#A64B46] dark:text-[#FCA5A5]!',
     icon: Clock,
     description: 'Purchase frequency, consumption timing & occasions',
     subfields: ['Purchase Frequency', 'Consumption Frequency', 'Purchase Timing', 'Occasions'],
@@ -112,11 +115,11 @@ export const DIMENSIONS: Record<DimensionKey, DimensionMeta> = {
     key: 'M',
     name: 'Metadata (M)',
     fullName: 'Meaning & Session Context',
-    color: '#F7D147',
-    barTextColor: '#3B2E00',
-    bgLight: 'bg-[#FDF3C7]',
-    borderLight: 'border-[#F7D147]',
-    textDark: 'text-[#3B2E00]',
+    color: ADKOTM_COLORS.M.hexLight,
+    barTextColor: ADKOTM_COLORS.M.barTextColor,
+    bgLight: 'bg-[#EFF3F1] dark:bg-[#7B8C84]/20!',
+    borderLight: 'border-0',
+    textDark: 'text-[#46544E] dark:text-[#CBD5E1]!',
     icon: MapPin,
     description: 'Interview retail venue, date & field recording context',
     subfields: ['Interview Location (IL)', 'Session Date', 'Field Context'],
@@ -176,7 +179,7 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
   embedded = false,
 }) => {
   const [selectedScopeId, setSelectedScopeId] = useState<string>('all');
-  const [selectedCode, setSelectedCode] = useState<'ALL' | DimensionKey>('O');
+  const [selectedCode, setSelectedCode] = useState<'ALL' | DimensionKey>('ALL');
   const [showAllThemes, setShowAllThemes] = useState(false);
   const [showAllQuotes, setShowAllQuotes] = useState(false);
   const [showAdvancedRows, setShowAdvancedRows] = useState(false);
@@ -264,7 +267,7 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
   }, [scopedSnapshot, selectedCode]);
 
   const handleSelectCode = (code: 'ALL' | DimensionKey) => {
-    setSelectedCode(code);
+    setSelectedCode((prev) => (code !== 'ALL' && prev === code ? 'ALL' : code));
     setShowAllThemes(false);
     setShowAllQuotes(false);
   };
@@ -279,6 +282,15 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
     `step3-dist-${allEligibleRecords.length}-${scopedSnapshot.totalSignals}`,
     { durationMs: 700, staggerTailMs: 240 }
   );
+  const topChartSectionRef = useRef<HTMLElement | null>(null);
+  const detailSectionRef = useRef<HTMLElement | null>(null);
+  const [savingTopPng, setSavingTopPng] = useState(false);
+  const [savingDetailPng, setSavingDetailPng] = useState(false);
+
+  const setTopSectionRef = (node: HTMLElement | null) => {
+    topChartSectionRef.current = node;
+    distRevealRef(node);
+  };
 
   // Per-recording quick summary for the collapsed drawer
   const recordingBreakdowns = useMemo(() => {
@@ -313,7 +325,9 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
     <div className={embedded ? 'space-y-5' : 'space-y-5 bg-[#FDFCF8] p-4 sm:p-6 rounded-[32px]'}>
       {/* TOP SECTION: All-Category ADKOTM Breakdown Chart */}
       <section
-        ref={distRevealRef}
+        ref={setTopSectionRef}
+        data-exportable-chart="true"
+        data-export-name="step3-adkotm-breakdown-overview"
         aria-label="All ADKOTM Categories Breakdown"
         className="bg-[#F2F5F3] rounded-[32px] p-5 sm:p-6 shadow-sm space-y-5"
       >
@@ -356,6 +370,23 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
               </select>
             </div>
 
+            <ChartPngButton
+              exportName="step3-adkotm-breakdown-overview"
+              chartSpec={() => ({
+                title: 'All ADKOTM Categories Breakdown',
+                subtitle: `${scopedSnapshot.totalSignals} signals across ${scopedSnapshot.eligibleRecordCount} verified interviews`,
+                type: 'horizontalBar',
+                labels: chartRows.map((r) => r.meta.name),
+                datasets: [
+                  {
+                    label: 'Verified Signals',
+                    data: chartRows.map((r) => r.signals),
+                    backgroundColor: chartRows.map((r) => r.meta.color),
+                  },
+                ],
+                xAxisTitle: 'Verified Signals',
+              })}
+            />
             {onProceedToAnalytics && (
               <button
                 type="button"
@@ -485,6 +516,9 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
 
       {/* BELOW THE CHART: Focused Breakdown for Selected Code */}
       <section
+        ref={detailSectionRef}
+        data-exportable-chart="true"
+        data-export-name={`step3-adkotm-detail-${selectedCode.toLowerCase()}`}
         aria-label="Selected ADKOTM code breakdown"
         className="border-0 bg-white dark:bg-[#1A201D] rounded-[32px] p-5 sm:p-6 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] space-y-5"
       >
@@ -532,6 +566,23 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
                 Coverage {selectedRow.coverageRatio}
               </span>
             )}
+            <ChartPngButton
+              exportName={`step3-adkotm-detail-${selectedCode.toLowerCase()}`}
+              chartSpec={() => ({
+                title: selectedRow ? `${selectedRow.meta.fullName} — Top Themes` : 'All ADKOTM Dimensions — Top Themes',
+                subtitle: `${themes.length} deduplicated themes (${scopedSnapshot.eligibleRecordCount} interviews)`,
+                type: 'horizontalBar',
+                labels: themes.slice(0, 12).map((t) => t.label),
+                datasets: [
+                  {
+                    label: 'Mentions',
+                    data: themes.slice(0, 12).map((t) => t.count),
+                    backgroundColor: themes.slice(0, 12).map((t) => DIMENSIONS[t.dimension].color),
+                  },
+                ],
+                xAxisTitle: 'Mentions',
+              })}
+            />
           </div>
         </div>
 
@@ -567,7 +618,7 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
                   >
                     {selectedCode === 'ALL' && (
                       <span
-                        className="w-5 h-5 rounded-full text-[11px] font-semibold flex items-center justify-center shrink-0"
+                        className="w-5 h-5 rounded-full text-[11px] font-semibold flex items-center justify-center shrink-0 border-0"
                         style={{ backgroundColor: dimMeta.color, color: dimMeta.barTextColor }}
                       >
                         {theme.dimension}
@@ -608,9 +659,7 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
             </p>
           ) : (
             <div className="space-y-2.5">
-              {visibleQuotes.map((q) => {
-                const dimMeta = DIMENSIONS[q.dimension];
-                return (
+              {visibleQuotes.map((q) => (
                   <div
                     key={q.id}
                     className="rounded-2xl bg-[#F2F5F3] px-4 py-3 space-y-1.5"
@@ -621,8 +670,7 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#444846]">
                       <div className="flex items-center gap-2">
                         <span
-                          className="px-2 py-0.5 rounded-full font-medium"
-                          style={{ backgroundColor: dimMeta.color, color: dimMeta.barTextColor }}
+                          className={`px-2.5 py-0.5 rounded-full font-semibold ${ADKOTM_COLORS[q.dimension].badgeClass}`}
                         >
                           {q.dimension} · {q.themeLabel}
                         </span>
@@ -640,8 +688,7 @@ export const AdkotmDistributionView: React.FC<AdkotmDistributionViewProps> = ({
                       )}
                     </div>
                   </div>
-                );
-              })}
+              ))}
             </div>
           )}
         </div>

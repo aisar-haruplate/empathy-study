@@ -14,13 +14,13 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#528BCA] text-white shadow-[0_2px_6px_rgba(82,139,202,0.28)] hover:bg-[#467BB8]',
+    'bg-[#528BCA] text-white shadow-[0_2px_10px_rgba(82,139,202,0.32)] hover:bg-[#467BB8]',
   secondary:
-    'bg-white dark:bg-[#222926] text-[#1E2421] dark:text-[#F3F6F4] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] hover:bg-[#F2F5F3] dark:hover:bg-[#2A332F]',
+    'bg-white dark:bg-white/[0.05] dark:backdrop-blur-xl text-[#1E2421] dark:text-[#F1F5F9] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.3)] hover:bg-[#F2F5F3] dark:hover:bg-white/[0.09]',
   mint:
-    'bg-[#E8F6F2] dark:bg-[#1E332E] text-[#2F7A6B] dark:text-[#96D6C7] shadow-[0_1px_4px_rgba(79,168,150,0.16)] hover:bg-[#D9EFE9] dark:hover:bg-[#253E38]',
+    'bg-[#E8F6F2] dark:bg-[#22d3ee]/12 text-[#2F7A6B] dark:text-[#22d3ee] shadow-[0_1px_4px_rgba(79,168,150,0.16)] dark:shadow-[0_0_16px_rgba(34,211,238,0.14)] hover:bg-[#D9EFE9] dark:hover:bg-[#22d3ee]/20',
   destructive:
-    'bg-[#FBECEB] dark:bg-[#331F1E] text-[#C85A54] dark:text-[#ED5353] shadow-[0_1px_4px_rgba(217,122,117,0.16)] hover:bg-[#F6DCDA] dark:hover:bg-[#3E2524]',
+    'bg-[#FBECEB] dark:bg-[#ef4444]/12 text-[#C85A54] dark:text-[#ef4444] shadow-[0_1px_4px_rgba(217,122,117,0.16)] hover:bg-[#F6DCDA] dark:hover:bg-[#ef4444]/20',
 };
 
 /**

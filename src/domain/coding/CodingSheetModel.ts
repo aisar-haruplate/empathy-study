@@ -5,9 +5,9 @@ import type {
   ADKOTMFieldStatus,
 } from '../../types';
 import {
-  ADKOTM_PARAMETER_CATALOG,
   buildUpdatedFieldItemFromEdit,
   ensureFieldStates,
+  getParamDefForKey,
   resolveFieldSpanOffsets,
   syncFlatDecodeFromFieldStates,
 } from '../../lib/adkotmCopilot';
@@ -52,7 +52,7 @@ export class CodingSheetModel {
     const offsets = resolveFieldSpanOffsets(this.transcript, this.fieldStates, fieldKey);
     if (!offsets || offsets.end <= offsets.start) return null;
 
-    const paramMeta = ADKOTM_PARAMETER_CATALOG.find((p) => p.key === fieldKey);
+    const paramMeta = getParamDefForKey(fieldKey);
     const dimension: ADKOTMDimensionKey = paramMeta?.dimension || 'O';
 
     return new CodedSpan({
@@ -104,10 +104,18 @@ export class CodingSheetModel {
     const existing = this.fieldStates[fieldKey];
     if (!existing) return this;
 
-    return this.editField(fieldKey, {
-      code: existing.code,
+    const nextItem = buildUpdatedFieldItemFromEdit(existing, {
+      code: existing.code ?? '',
       evidence_quote: span.quote,
+      start: span.start,
+      end: span.end,
     });
+    this.fieldStates = {
+      ...this.fieldStates,
+      [fieldKey]: nextItem,
+    };
+    this.decode = syncFlatDecodeFromFieldStates(this.fieldStates, this.decode);
+    return this;
   }
 
   getSummary(): CodingFieldSummary {

@@ -1,5 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Button } from '../ui/Button';
+import { ChartPngButton } from '../ui/ExportableChartCard';
+import { exportElementAsPng } from '../../lib/chartExport';
 import { lerpInt, useChartReveal } from '../../hooks/useChartReveal';
 
 export interface RoundedBarDatum {
@@ -60,9 +62,25 @@ export const RoundedBarChart: React.FC<RoundedBarChartProps> = ({
     disableAnimation,
   });
 
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [savingPng, setSavingPng] = useState(false);
+
+  const setCombinedRef = (node: HTMLDivElement | null) => {
+    cardRef.current = node;
+    revealRef(node);
+  };
+
+  const handleExportPng = async () => {
+    setSavingPng(true);
+    await exportElementAsPng(cardRef.current, title);
+    setSavingPng(false);
+  };
+
   return (
     <div
-      ref={revealRef}
+      ref={setCombinedRef}
+      data-exportable-chart="true"
+      data-export-name={title}
       className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl p-6 sm:p-7 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md flex flex-col justify-between gap-5"
     >
       <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -76,11 +94,33 @@ export const RoundedBarChart: React.FC<RoundedBarChartProps> = ({
             </p>
           )}
         </div>
-        {activeKey && activeKey !== 'ALL' && onSelectBar && (
-          <Button variant="primary" size="sm" onClick={() => onSelectBar('ALL')}>
-            Clear Filter
-          </Button>
-        )}
+        <div className="flex items-center gap-2 shrink-0" data-export-ignore="true">
+          <ChartPngButton
+            exportName={title}
+            chartSpec={() => ({
+              title,
+              subtitle,
+              type: 'horizontalBar',
+              labels: sortedData.map((d) => d.label),
+              datasets: [
+                {
+                  label: title,
+                  data: sortedData.map((d) => d.value),
+                  backgroundColor: sortedData.map(
+                    (d, i) => d.color || HARUPLATE_SERIES_COLORS[i % HARUPLATE_SERIES_COLORS.length]
+                  ),
+                },
+              ],
+              xAxisTitle: valueSuffix ? valueSuffix.trim() : 'Count',
+              valueSuffix,
+            })}
+          />
+          {activeKey && activeKey !== 'ALL' && onSelectBar && (
+            <Button variant="primary" size="sm" onClick={() => onSelectBar('ALL')}>
+              Clear Filter
+            </Button>
+          )}
+        </div>
       </div>
 
       {sortedData.length === 0 ? (

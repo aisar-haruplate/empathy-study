@@ -23,11 +23,15 @@ import { AdkotmDistributionView } from './AdkotmDistributionView';
 import { DecodeAnalyticsView } from './DecodeAnalyticsView';
 import { Step3ReviewWorkspace } from '../review/Step3ReviewWorkspace';
 import { NormalizeTagsModal } from '../review/NormalizeTagsModal';
-import { exportStep3ToSheets, exportStep3ToWordDocx, openStep3PdfReport } from '../../lib/studyExports';
+import { exportStep3ChartsZip } from '../../lib/unifiedExport';
+import { exportStep3ExcelWithCharts } from '../../lib/step3Export';
+import { exportStep3DocxReport, exportStep3PdfReport } from '../../lib/documentExports';
+import { StepExportPillBar } from '../ui/StepExportPillBar';
 import { SlidingPillTabs } from '../ui/SlidingPillTabs';
 import { useSlidingTabIndicator } from '../ui/useSlidingTabIndicator';
 import { loadCustomCodingRules } from '../../lib/adkotmUtils';
 import { isAnalysisEligibleRecord } from '../../lib/recordEligibility';
+import { segmentTranscriptParticipants } from '../../lib/participantSegmentation';
 import {
   computeReviewProgress,
   isHumanVerifiedRecord,
@@ -71,7 +75,7 @@ interface Module3DecodeAnalysisProps {
   onBatchUpdateRecords?: (records: InterviewRecord[]) => void;
   onAddRecord?: (newRecord: InterviewRecord) => void;
   onDeleteRecord?: (id: string) => void;
-  safePostJson: <T = any>(url: string, payload: any) => Promise<T>;
+  safePostJson: <T = any>(url: string, payload: any, options?: { timeoutMs?: number }) => Promise<T>;
   onProceedToNext?: () => void;
   onOpenAiAssistant?: () => void;
 }
@@ -244,15 +248,22 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
         decode: ADKOTMDecode;
         reviewStatus?: InterviewReviewStatus;
         decodedAt: string;
-      }>('/api/decode/adkotm', {
-        transcript: textToDecode,
-        fileName: record.fileName,
-        metadataHint: {
-          location: record.sessionLocation,
-          date: record.sessionDate,
+      }>(
+        '/api/decode/adkotm',
+        {
+          transcript: textToDecode,
+          rawDialogueContext: record.translatedTranscript || record.transcript || undefined,
+          fileName: record.fileName,
+          metadataHint: {
+            location: record.sessionLocation,
+            date: record.sessionDate,
+          },
+          customRules,
         },
-        customRules,
-      });
+        { timeoutMs: 18_000 }
+      );
+
+      setDecodingId((curr) => (curr === record.id ? null : curr));
 
       if (res.success && res.decode) {
         const updated: InterviewRecord = {
@@ -273,7 +284,7 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
         `AI Decode failed for "${stripRecordingExtension(record.fileName)}": ${err?.message || 'Unexpected server error.'}`
       );
     } finally {
-      setDecodingId(null);
+      setDecodingId((curr) => (curr === record.id ? null : curr));
     }
   };
 
@@ -293,20 +304,36 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
 
         setDecodingId(record.id);
         try {
+          // Conditional multi-respondent routing: use block-by-block P1..Pn extraction ONLY when > 1 respondent block is detected
+          const segmentation = segmentTranscriptParticipants(textToDecode);
+          const isMultiRespondent =
+            segmentation.mode === 'multi_respondent' && segmentation.blocks.length > 1;
+
           const res = await safePostJson<{
             success: boolean;
             fileName: string;
             decode: ADKOTMDecode;
             decodedAt: string;
-          }>('/api/decode/adkotm', {
-            transcript: textToDecode,
-            fileName: record.fileName,
-            metadataHint: {
-              location: record.sessionLocation,
-              date: record.sessionDate,
+          }>(
+            '/api/decode/adkotm',
+            {
+              transcript: textToDecode,
+              rawDialogueContext: record.translatedTranscript || record.transcript || undefined,
+              fileName: record.fileName,
+              metadataHint: {
+                location: record.sessionLocation,
+                date: record.sessionDate,
+              },
+              customRules,
+              ...(isMultiRespondent
+                ? {
+                    multiRespondentMode: true,
+                    participantBlocks: segmentation.blocks,
+                  }
+                : {}),
             },
-            customRules,
-          });
+            { timeoutMs: isMultiRespondent ? 22_000 : 18_000 }
+          );
 
           if (res.success && res.decode) {
             const updated: InterviewRecord = {
@@ -324,6 +351,8 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
         } catch (err: any) {
           console.error(`Error batch decoding ${record.fileName}:`, err);
           failures.push(`${stripRecordingExtension(record.fileName)} (${err?.message || 'error'})`);
+        } finally {
+          setDecodingId((curr) => (curr === record.id ? null : curr));
         }
       }
 
@@ -355,8 +384,8 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
       <div className="border-0 bg-[#F2F5F3] dark:bg-[#222926] rounded-[32px] p-5 sm:p-7 shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#EAF1FA] dark:bg-[#528BCA]/15 text-[#528BCA] border border-[#528BCA]/20 dark:border-[#528BCA]/30 flex items-center justify-center shrink-0">
-              <PieIcon className="w-6 h-6 text-[#528BCA]" />
+            <div className="w-12 h-12 rounded-2xl border-0 bg-[#EAF1FA] text-[#528BCA] dark:bg-[#22d3ee]/10 dark:text-[#22d3ee] flex items-center justify-center shrink-0">
+              <PieIcon className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-3 flex-wrap">
@@ -512,39 +541,14 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
               </div>
             )}
 
-            {/* Export Verified Step 3 Dataset (Sheets, Word .docx, PDF — CSV removed) */}
-            <div className="flex items-center bg-white border border-[#E2E6E4] rounded-full p-1 shadow-2xs shrink-0 self-start sm:self-auto ml-auto">
-              <span className="text-[13px] font-semibold text-[#64748B] px-2.5 flex items-center gap-1.5 whitespace-nowrap">
-                <Download className="w-3.5 h-3.5" /> Export Step 3:
-              </span>
-              <button
-                type="button"
-                disabled={verifiedRecords.length === 0}
-                onClick={() => exportStep3ToSheets(verifiedRecords)}
-                className="px-3 py-1 text-[13px] sm:text-sm font-semibold rounded-full hover:bg-[#DDF3ED] text-[#1E4D42] disabled:opacity-40 cursor-pointer transition-colors"
-                title="Download 3-tab Excel/Google Sheets workbook (.xlsx) with live formulas"
-              >
-                Sheets
-              </button>
-              <button
-                type="button"
-                disabled={verifiedRecords.length === 0}
-                onClick={() => exportStep3ToWordDocx(verifiedRecords)}
-                className="px-3 py-1 text-[13px] sm:text-sm font-semibold rounded-full hover:bg-[#EEF4FB] text-[#528BCA] disabled:opacity-40 cursor-pointer transition-colors"
-                title="Download Step 3 Word (.docx) report with embedded charts & tables"
-              >
-                Word (.docx)
-              </button>
-              <button
-                type="button"
-                disabled={verifiedRecords.length === 0}
-                onClick={() => openStep3PdfReport(verifiedRecords)}
-                className="px-3 py-1 text-[13px] sm:text-sm font-semibold rounded-full hover:bg-[#FDF3C7] text-[#735907] disabled:opacity-40 cursor-pointer transition-colors"
-                title="Open print-ready Step 3 PDF report"
-              >
-                PDF
-              </button>
-            </div>
+            <StepExportPillBar
+              label="Export Step 3"
+              disabled={verifiedRecords.length === 0}
+              onExportSheets={() => exportStep3ExcelWithCharts(verifiedRecords)}
+              onExportWord={() => exportStep3DocxReport(verifiedRecords)}
+              onExportPdf={() => exportStep3PdfReport(verifiedRecords)}
+              onExportChartsZip={() => exportStep3ChartsZip(verifiedRecords)}
+            />
           </div>
 
           {/* Unified Synthesis Card Shell with Flush Attached 4-Tab Stacked Header */}
@@ -554,7 +558,7 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
               ref={folderTabsRef}
               role="tablist"
               aria-label="Synthesis and analytics views"
-              className="relative bg-[#F2F5F3] dark:bg-[#222926] border-b border-[#E2E6E4] dark:border-[#2E3834] rounded-t-3xl flex items-stretch overflow-x-auto no-scrollbar"
+              className="relative bg-[#F2F5F3] dark:bg-white/[0.04] border-b border-[#E2E6E4] dark:border-white/[0.06] rounded-t-3xl flex items-stretch overflow-x-auto no-scrollbar"
             >
               {folderIndicator.ready && folderIndicator.width > 0 && (
                 <span
@@ -563,7 +567,7 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
                     transform: `translate3d(${folderIndicator.left}px, 0, 0)`,
                     width: `${folderIndicator.width}px`,
                   }}
-                  className={`pointer-events-none absolute bottom-0 left-0 z-20 h-[2.5px] bg-[#1E2421] dark:bg-[#528BCA] will-change-[transform,width] ${
+                  className={`pointer-events-none absolute bottom-0 left-0 z-20 h-[2.5px] bg-[#1E2421] dark:bg-[#22d3ee] dark:shadow-[0_0_12px_rgba(34,211,238,0.55)] will-change-[transform,width] ${
                     folderAnimated
                       ? 'transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
                       : 'transition-none'

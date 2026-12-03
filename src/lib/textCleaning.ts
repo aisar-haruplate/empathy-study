@@ -1,7 +1,8 @@
 import type { TranscriptCleaningOptions, TranscriptCleaningStats } from '../types';
 
 export const DEFAULT_CLEANING_OPTIONS: TranscriptCleaningOptions = {
-  removeInterviewer: true,
+  removeInterviewer: false,
+  removeQuestions: true,
   removeFillers: true,
   removePhatic: true,
   removeNoise: true,
@@ -48,6 +49,8 @@ const TRANSLATION_MAP: Record<string, string> = {
   'isteri saya': 'my wife',
   'mak saya': 'my mother',
   'ayah saya': 'my father',
+  'sudah besarlah': 'already grown up',
+  'dah besarlah': 'already grown up',
   'sudah besar': 'already grown up',
   'dah besar': 'already grown up',
   'tiada produk lain': 'no other products',
@@ -55,8 +58,9 @@ const TRANSLATION_MAP: Record<string, string> = {
   'produk yang lain': 'other products',
   'produk lain': 'other products',
   'yang lain': 'other',
+  'tak ada lah': 'none at all',
+  'tak adalah': 'none at all',
   'tidak ada': 'do not have',
-  'tak adalah': 'do not have',
   'tak ada': 'do not have',
   'tak suka': 'do not like',
   'tidak suka': 'do not like',
@@ -70,6 +74,7 @@ const TRANSLATION_MAP: Record<string, string> = {
   'tidak tahu': 'do not know',
   'kurang manis': 'less sweet',
   'tanpa gula': 'sugar free',
+  'kadang-kadanglah': 'sometimes',
   'kadang-kadang': 'sometimes',
   'kadangkala': 'sometimes',
   'dia suka': 'he likes',
@@ -200,7 +205,7 @@ const PRONOUN_REGEX =
 // Brand names (Yakult, Vitagen, Nutrilite, Bio Gaia, Sunglo, Emmi, Fernleaf, Karihome, etc.) are intentionally excluded
 const NON_LATIN_SCRIPT_REGEX = /[\u3400-\u9FFF\uF900-\uFAFF\u0B80-\u0BFF\u0600-\u06FF]/;
 const UNTRANSLATED_MALAY_MARKER_REGEX =
-  /\b(?:saya|aku|tidak|bukan|belum|akan|sudah|sedang|tengah|untuk|dengan|kerana|sebab|kalau|yang|mereka|kami|kita|awak|kamu|anak|adik|makan|minum|masak|beli|kedai|pasar|rumah|perut|usus|sembelit|kesihatan|sistem|sayur|buah|susu|nasi|ikan|ayam|daging|telur|roti|boleh|memang|hanya|sahaja|saja|macam|dekat|kepada|daripada|tapi|tetapi|selalu|jarang|kadang|pagi|malam|petang|hari|minggu|bulan|tahun|kenapa|berapa|siapa|bila|bagus|mahal|murah|sedap|pedas|tapau|tauhu|kacang|bubur|betik|pisang|bayam|ubat|ialah|adalah|ada|lain|besar|terima|kasih|maaf|mah|lor|lah|leh|hor|kan|je|pun|tak|nak|dah|dok|kat|gi|pi|tu|ni|dia|ini|itu|apa|mana|sini|situ|sana|juga|lagi|sangat|banyak|sikit|kurang|lebih|kena|perlu|mahu|hendak|ingin|tahu|rasa|nampak|dengar|cakap|tanya|jawab|balik|keluar|masuk|ambil|bagi|hantar|tengok|kerja|sekolah)\b/i;
+  /\b(?:saya|aku|tidak|bukan|belum|akan|sudah|sedang|tengah|untuk|dengan|kerana|sebab|kalau|yang|mereka|kami|kita|awak|kamu|anak|adik|makan|minum|masak|beli|kedai|pasar|rumah|perut|usus|sembelit|kesihatan|sistem|sayur|buah|susu|nasi|ikan|ayam|daging|telur|roti|boleh|memang|hanya|sahaja|saja|macam|dekat|kepada|daripada|tapi|tetapi|selalu|jarang|kadang|kadang-kadanglah|pagi|malam|petang|hari|minggu|bulan|tahun|kenapa|berapa|siapa|bila|bagus|mahal|murah|sedap|pedas|tapau|tauhu|kacang|bubur|betik|pisang|bayam|ubat|ialah|adalah|ada|lain|besar|besarlah|suka|terima|kasih|maaf|mah|lor|lah|leh|hor|kan|je|pun|tak|nak|dah|dok|kat|gi|pi|tu|ni|dia|ini|itu|apa|mana|sini|situ|sana|juga|lagi|sangat|banyak|sikit|kurang|lebih|kena|perlu|mahu|hendak|ingin|tahu|rasa|nampak|dengar|cakap|tanya|jawab|balik|keluar|masuk|ambil|bagi|hantar|tengok|kerja|sekolah)\b/i;
 
 /**
  * Returns true if text still contains CJK/non-Latin scripts or untranslated Malay/colloquial phrases
@@ -216,9 +221,72 @@ export const needsEnglishTranslation = (text?: string): boolean => {
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+export const hasExcessiveCjk = (text?: string, maxRatio = 0.1): boolean => {
+  if (!text || typeof text !== 'string') return false;
+  const nonWs = text.replace(/\s+/g, '');
+  if (!nonWs) return false;
+  const cjkMatches = nonWs.match(/[\u4E00-\u9FFF]/g);
+  if (!cjkMatches || cjkMatches.length === 0) return false;
+  return cjkMatches.length / nonWs.length > maxRatio;
+};
+
+export const EMBEDDED_CJK_GLOSSARY: Record<string, string> = {
+  '馒头': 'Mantou',
+  '饅頭': 'Mantou',
+  '古灵之': 'Gu Ling Zhi',
+  '古靈之': 'Gu Ling Zhi',
+  '益生菌': 'probiotics',
+  '酸奶': 'yogurt',
+  '优格': 'yogurt',
+  '牛奶': 'milk',
+  '豆浆': 'soy milk',
+  '包子': 'steamed bun',
+  '蔬菜': 'vegetables',
+  '水果': 'fruits',
+  '凉茶': 'herbal tea',
+  '面包': 'bread',
+  '鸡蛋': 'egg',
+  '粥': 'porridge',
+};
+
+/**
+ * Fallback inline translation for bare (non-parenthesized) embedded CJK terms
+ * if an upstream translation response leaves common food/brand terms untranslated.
+ */
+export const applyEmbeddedCjkGlossary = (text: string): string => {
+  if (!text || !hasUntranslatedEmbeddedCjk(text)) return text;
+  let updated = text;
+  const entries = Object.entries(EMBEDDED_CJK_GLOSSARY).sort((a, b) => b[0].length - a[0].length);
+  for (const [term, replacement] of entries) {
+    if (!updated.includes(term)) continue;
+    const escaped = escapeRegExp(term);
+    updated = updated.replace(new RegExp(`(?<!\\()${escaped}(?!\\))`, 'g'), replacement);
+  }
+  return updated;
+};
+
+/**
+ * Returns true if text contains any bare (non-parenthesized) CJK characters,
+ * e.g. embedded "馒头" or "古灵之" inside an otherwise English field note.
+ * Parenthesized brand glosses like "Gu Ling Zhi (古灵之)" are treated as already translated.
+ */
+export const hasUntranslatedEmbeddedCjk = (text?: string): boolean => {
+  if (!text || typeof text !== 'string') return false;
+  const withoutBrandGlosses = text.replace(/\([\s\u3400-\u9FFF\uF900-\uFAFF]+\)/g, '');
+  return /[\u4E00-\u9FFF]/.test(withoutBrandGlosses);
+};
+
 export const countWords = (text?: string): number => {
   if (!text || typeof text !== 'string') return 0;
-  return text.trim().split(/\s+/).filter(Boolean).length;
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  const cjkCount = (trimmed.match(/[\u3400-\u9FFF\uF900-\uFAFF]/g) || []).length;
+  const nonCjkWords = trimmed
+    .replace(/[\u3400-\u9FFF\uF900-\uFAFF]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter((w) => /[A-Za-z0-9\u00C0-\u024F]/.test(w)).length;
+  return cjkCount + nonCjkWords;
 };
 
 export const countPreservedPronouns = (text?: string): number => {
@@ -360,6 +428,23 @@ export const removeFillersPreservingMeaning = (text: string): { text: string; co
     ' '
   );
 
+  // Mandarin & Cantonese spoken fillers and sentence-final particles (when cleaning un-translated CJK text)
+  countAndReplace(
+    /(?:就是说|什么什么|那个)[，,、\s]*/g,
+    ''
+  );
+  countAndReplace(
+    /[呃嗯啊哦啦嘛]+[，,、\s]*(?=[，,。！？!?\s]|$)/g,
+    ''
+  );
+  countAndReplace(
+    /(?:^|[，,。！？!?\s])[呃嗯啊哦]+[，,、\s]*/g,
+    (m: string) => {
+      const lead = m.match(/^[，,。！？!?\s]/)?.[0] || '';
+      return lead;
+    }
+  );
+
   // Clause-start hesitation "so," or standalone "so" (preserves connective "...yogurt, so i buy it sometimes")
   countAndReplace(/(?:^|[.!?]\s*)so,\s+/gi, (m: string) => {
     const punct = m.match(/^[.!?]/)?.[0];
@@ -422,7 +507,13 @@ export const removePhaticExpressions = (text: string): { text: string; count: nu
     out = out.replace(re, replacement as any);
   };
 
-  // Multi-word phatic expressions (longest first)
+  // Mandarin & Cantonese greetings, politeness, and backchannel phatics
+  countAndReplace(
+    /(?:不好意思|谢谢你|谢谢您|谢谢|不用谢|没关系|你好|您好|拜拜|再见|多谢|唔该|好的|明白)[，,。！？!?\s]*/g,
+    ''
+  );
+
+  // Multi-word phatic expressions, greetings, Malaysian social tags & backchannels (longest first)
   const multiWordPhatic = [
     'terima kasih banyak',
     'thank you very much',
@@ -443,6 +534,15 @@ export const removePhaticExpressions = (text: string): { text: string; count: nu
     'hello miss',
     'hello sir',
     'hello madam',
+    'right or not',
+    'alright lah',
+    'okay lah',
+    'ok lah',
+    'okay lor',
+    'ok lor',
+    'okay kan',
+    'ok kan',
+    'betul tak',
     'no worries',
     'no problem',
     'thank you',
@@ -457,12 +557,17 @@ export const removePhaticExpressions = (text: string): { text: string; count: nu
     'excuse me',
     'i understand',
     'i see',
+    'got it',
+    'ya ke',
   ];
 
   for (const phrase of multiWordPhatic) {
     const regex = new RegExp(`\\b${escapeRegExp(phrase)}\\b`, 'gi');
     countAndReplace(regex, ' ');
   }
+
+  // Backchannel vocalizations (uh-huh, mm-hmm)
+  countAndReplace(/\b(?:uh[\s-]+huh|mm[\s-]*hmm?)\b/gi, ' ');
 
   // Single-word phatic greetings, farewells, politeness & backchannels (preserve substantive "is/was/feel okay")
   countAndReplace(/\b(?:alright|yeah|yep|yup|yah|ya|thanks|sorry|maaf|goodbye|bye|hello|hi|hey)\b/gi, ' ');
@@ -520,11 +625,13 @@ const CANONICAL_PROPER_NAMES: Array<[RegExp, string]> = [
   [/\bjaya\s+grocer\b/gi, 'Jaya Grocer'],
   [/\bbrem\s+mall\b/gi, 'Brem Mall'],
   [/\bfarmers\s+union\b/gi, 'Farmers Union'],
-  [/\bbio\s+gaia\b/gi, 'Bio Gaia'],
+  [/\bbio\s+gaia\b/gi, 'BioGaia'],
   [/\bvitagen\b/gi, 'Vitagen'],
   [/\byakult\b/gi, 'Yakult'],
-  [/\bbiogaya\b/gi, 'Biogaya'],
-  [/\bbiogaia\b/gi, 'Biogaia'],
+  [/\bbiogaya\b/gi, 'BioGaia'],
+  [/\bbiogaia\b/gi, 'BioGaia'],
+  [/\bgu\s+ling\s+zhi\b/gi, 'Gu Ling Zhi'],
+  [/\bmantou\b/gi, 'Mantou'],
   [/\bamway\b/gi, 'Amway'],
   [/\bnutrilite\b/gi, 'Nutrilite'],
   [/\bpublika\b/gi, 'Publika'],
@@ -579,12 +686,17 @@ export const restorePreservedProperNames = (normalizedLowerText: string, origina
 };
 
 /**
- * Collapse repeated consecutive stutters, lowercase, and flatten newlines/spaces to single-spaced text.
+ * Collapse repeated consecutive stutters and normalize whitespace/punctuation on a single line
+ * while preserving original capitalization (and capitalizing the start if a leading filler was stripped).
  */
-export const removeStuttersAndNormalize = (text: string, preserveProperNames = false): string => {
+export const removeStuttersAndNormalize = (
+  text: string,
+  preserveProperNames = false,
+  preserveOriginalCase = true
+): string => {
   if (!text) return '';
 
-  let out = text.toLowerCase();
+  let out = preserveOriginalCase ? text : text.toLowerCase();
 
   // Conversational false-start stutter: "no no i i know" -> "i know"
   out = out.replace(
@@ -597,7 +709,7 @@ export const removeStuttersAndNormalize = (text: string, preserveProperNames = f
 
   out = deduplicateRepeatedText(out);
 
-  // Clean orphaned punctuation, flatten newlines, and collapse spaces to single-spaced text
+  // Clean orphaned punctuation and collapse horizontal spaces while keeping line clean
   out = out
     .replace(/[\r\n]+/g, ' ')
     .replace(/\s*([,;!?])\s*/g, '$1 ')
@@ -613,12 +725,20 @@ export const removeStuttersAndNormalize = (text: string, preserveProperNames = f
     .replace(/\b(u)\.\s*(s|k)\./gi, '$1.$2.')
     .replace(/^[\s,;:.!?]+/, '')
     .replace(/\s+([,;:.!?])/g, '$1')
-    .replace(/\s+/g, ' ')
+    .replace(/[ \t]+/g, ' ')
     .trim();
 
   out = out.replace(/\s*[,;:]\s*$/g, '').trim();
 
-  const normalized = deduplicateRepeatedText(out).replace(/\s+/g, ' ').trim();
+  let normalized = deduplicateRepeatedText(out).replace(/[ \t]+/g, ' ').trim();
+
+  if (preserveOriginalCase && normalized) {
+    // Capitalize first letter of line & sentence starts if stripping a leading filler/question left lowercase
+    normalized = normalized
+      .replace(/^([a-z])/, (_, ch: string) => ch.toUpperCase())
+      .replace(/([.!?]\s+)([a-z])/g, (_, sep: string, ch: string) => `${sep}${ch.toUpperCase()}`);
+  }
+
   return preserveProperNames ? restorePreservedProperNames(normalized, text) : normalized;
 };
 
@@ -825,7 +945,8 @@ const isStandaloneQuestionLine = (line: string): boolean => {
     .text.replace(/["')\]”’]+\s*$/g, '')
     .trim();
   if (!withoutTags) return false;
-  return isQuestionSentence(withoutTags);
+  const sentences = splitSentencesSafely(withoutTags);
+  return sentences.length > 0 && sentences.every((s) => isQuestionSentence(s));
 };
 
 const parseSpeakerTurns = (rawText: string): SpeakerTurn[] => {
@@ -845,17 +966,22 @@ const parseSpeakerTurns = (rawText: string): SpeakerTurn[] => {
   const turns: SpeakerTurn[] = [];
 
   const interviewerStartRe = new RegExp(
-    `^\\s*(?:\\[|\\(|\\*{1,3})?${INTERVIEWER_LABEL_PATTERN}(?:\\s*#?\\d+)?(?:\\s*:)?(?:\\]|\\)|\\*{1,3})?(?:\\s*:|\\s+[-–])\\s*(.*)$`,
+    `^\\s*(?:(?:\\[|\\(|\\*{1,3})\\s*${INTERVIEWER_LABEL_PATTERN}(?:\\s*#?\\d+)?(?:\\s*:)?\\s*(?:\\]|\\)|\\*{1,3})\\s*:?\\s*|(?:${INTERVIEWER_LABEL_PATTERN})(?:\\s*#?\\d+)?(?:\\s*:|\\s+[-–])\\s*)(.*)$`,
     'i'
   );
   const intervieweeStartRe = new RegExp(
-    `^\\s*(?:\\[|\\(|\\*{1,3})?${INTERVIEWEE_LABEL_PATTERN}(?:\\s*#?\\d+)?(?:\\s*:)?(?:\\]|\\)|\\*{1,3})?(?:\\s*:|\\s+[-–])\\s*(.*)$`,
+    `^\\s*(?:(?:\\[|\\(|\\*{1,3})\\s*${INTERVIEWEE_LABEL_PATTERN}(?:\\s*#?\\d+)?(?:\\s*:)?\\s*(?:\\]|\\)|\\*{1,3})\\s*:?\\s*|(?:${INTERVIEWEE_LABEL_PATTERN})(?:\\s*#?\\d+)?(?:\\s*:|\\s+[-–])\\s*)(.*)$`,
     'i'
   );
 
+  let sawParagraphBreak = false;
+
   for (const rawLine of lines) {
     const line = rawLine.trim();
-    if (!line) continue;
+    if (!line) {
+      sawParagraphBreak = true;
+      continue;
+    }
 
     // Strip leading timestamp so "[00:05] Interviewer: ..." parses cleanly as a speaker turn
     const lineWithoutLeadingTimestamp = line
@@ -866,18 +992,20 @@ const parseSpeakerTurns = (rawText: string): SpeakerTurn[] => {
     const intMatch = interviewerStartRe.exec(lineWithoutLeadingTimestamp);
     if (intMatch) {
       turns.push({ role: 'interviewer', text: line });
+      sawParagraphBreak = false;
       continue;
     }
 
     const partMatch = intervieweeStartRe.exec(lineWithoutLeadingTimestamp);
     if (partMatch) {
       turns.push({ role: 'interviewee', text: line });
+      sawParagraphBreak = false;
       continue;
     }
 
     const lineIsQuestion = isStandaloneQuestionLine(lineWithoutLeadingTimestamp);
 
-    if (turns.length > 0) {
+    if (turns.length > 0 && !sawParagraphBreak) {
       const prev = turns[turns.length - 1];
       if (prev.role === 'interviewer') {
         prev.text = `${prev.text} ${line}`.trim();
@@ -898,6 +1026,7 @@ const parseSpeakerTurns = (rawText: string): SpeakerTurn[] => {
     } else {
       turns.push({ role: 'unknown', text: line });
     }
+    sawParagraphBreak = false;
   }
 
   return turns;
@@ -929,9 +1058,21 @@ const applyTurnFilters = (
     removedNoiseTagsCount += noiseRes.count;
   }
 
-  // Quick Clean always strips every sentence ending with '?' or '？' before translation/filler passes
-  if (mode === 'deterministic') {
-    out = stripQuestionSentences(out);
+  // Strip '?' / '？' and interrogative prompt sentences ONLY when removeQuestions is enabled
+  if (mode === 'deterministic' && options.removeQuestions) {
+    out = stripQuestionSentences(out, options.removeInterviewer);
+    if (!out) {
+      return {
+        text: '',
+        removedFillersCount,
+        removedPhaticCount,
+        removedNoiseTagsCount,
+      };
+    }
+  } else if (mode === 'deterministic' && options.removeInterviewer) {
+    // Strip unlabelled interviewer study-introduction lines without stripping participant questions
+    const kept = splitSentencesSafely(out).filter((s) => !isLikelyUnlabelledInterviewerSentence(s));
+    out = kept.join(' ').replace(/\s+/g, ' ').trim();
     if (!out) {
       return {
         text: '',
@@ -962,8 +1103,8 @@ const applyTurnFilters = (
 
   out = removeStuttersAndNormalize(out);
 
-  if (mode === 'deterministic' && /[?？]/.test(out)) {
-    out = stripQuestionSentences(out);
+  if (mode === 'deterministic' && options.removeQuestions && /[?？]/.test(out)) {
+    out = stripQuestionSentences(out, options.removeInterviewer);
     out = removeStuttersAndNormalize(out);
   }
 
@@ -1013,43 +1154,90 @@ export const cleanInterviewTranscript = (
     removedNoiseTagsCount: 0,
   };
 
-  const turns = parseSpeakerTurns(input);
-  const cleanedSegments: string[] = [];
+  const normalizedInput = input
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(
+      new RegExp(
+        `(?<!\\n)\\s+(?=(?:\\[|\\(|\\*{1,3})?${ANY_SPEAKER_LABEL_PATTERN}(?:\\s*#?\\d+)?(?:\\s*:)?(?:\\]|\\)|\\*{1,3})?\\s*:)`,
+        'gi'
+      ),
+      '\n'
+    );
 
-  const isInterviewerUnlabelledTurn = (turn: SpeakerTurn) =>
-    turn.role === 'interviewer' ||
-    (turn.role === 'unknown' &&
-      (isStandaloneQuestionLine(turn.text) || isLikelyUnlabelledInterviewerSentence(turn.text)));
+  const interviewerStartRe = new RegExp(
+    `^\\s*(?:(?:\\[|\\(|\\*{1,3})\\s*${INTERVIEWER_LABEL_PATTERN}(?:\\s*#?\\d+)?(?:\\s*:)?\\s*(?:\\]|\\)|\\*{1,3})\\s*:?\\s*|(?:${INTERVIEWER_LABEL_PATTERN})(?:\\s*#?\\d+)?(?:\\s*:|\\s+[-–])\\s*)(.*)$`,
+    'i'
+  );
+  const intervieweeStartRe = new RegExp(
+    `^\\s*(?:(?:\\[|\\(|\\*{1,3})\\s*${INTERVIEWEE_LABEL_PATTERN}(?:\\s*#?\\d+)?(?:\\s*:)?\\s*(?:\\]|\\)|\\*{1,3})\\s*:?\\s*|(?:${INTERVIEWEE_LABEL_PATTERN})(?:\\s*#?\\d+)?(?:\\s*:|\\s+[-–])\\s*)(.*)$`,
+    'i'
+  );
 
-  for (const turn of turns) {
-    if (isInterviewerUnlabelledTurn(turn) && opts.removeInterviewer) {
-      stats.removedInterviewerTurns += 1;
-      if (opts.removeNoise) {
-        stats.removedNoiseTagsCount += stripNoiseAndArtifacts(turn.text).count;
+  const rawLines = normalizedInput.split('\n');
+  const outputLines: string[] = [];
+  let currentRole: 'interviewer' | 'interviewee' | 'unknown' = 'unknown';
+
+  for (const rawLine of rawLines) {
+    const line = rawLine.trim();
+    if (!line) {
+      currentRole = 'unknown';
+      // Preserve single blank-line paragraph/participant separators
+      if (outputLines.length > 0 && outputLines[outputLines.length - 1] !== '') {
+        outputLines.push('');
       }
       continue;
     }
 
-    const filtered = applyTurnFilters(turn.text, opts, true, mode);
+    const lineWithoutLeadingTimestamp = line
+      .replace(/^[\[(]\s*\d{1,2}:\d{2}(?::\d{2})?\s*[\])]\s*/i, '')
+      .trim();
+    if (!lineWithoutLeadingTimestamp) continue;
+
+    if (interviewerStartRe.test(lineWithoutLeadingTimestamp)) {
+      currentRole = 'interviewer';
+    } else if (intervieweeStartRe.test(lineWithoutLeadingTimestamp)) {
+      currentRole = 'interviewee';
+    }
+
+    const sentences = splitSentencesSafely(lineWithoutLeadingTimestamp);
+    const isAllInterviewerIntro =
+      currentRole === 'unknown' &&
+      sentences.length > 0 &&
+      sentences.every((s) => isLikelyUnlabelledInterviewerSentence(s));
+
+    if ((currentRole === 'interviewer' || isAllInterviewerIntro) && opts.removeInterviewer) {
+      stats.removedInterviewerTurns += 1;
+      if (opts.removeNoise) {
+        stats.removedNoiseTagsCount += stripNoiseAndArtifacts(line).count;
+      }
+      continue;
+    }
+
+    if (currentRole === 'unknown' && isStandaloneQuestionLine(lineWithoutLeadingTimestamp) && opts.removeQuestions) {
+      stats.removedInterviewerTurns += 1;
+      if (opts.removeNoise) {
+        stats.removedNoiseTagsCount += stripNoiseAndArtifacts(line).count;
+      }
+      continue;
+    }
+
+    const filtered = applyTurnFilters(line, opts, true, mode);
     stats.removedFillersCount += filtered.removedFillersCount;
     stats.removedPhaticCount += filtered.removedPhaticCount;
     stats.removedNoiseTagsCount += filtered.removedNoiseTagsCount;
 
     if (filtered.text) {
-      cleanedSegments.push(filtered.text);
+      outputLines.push(filtered.text);
     }
   }
 
-  const joined = cleanedSegments
-    .reduce((acc, seg) => {
-      if (!acc) return seg;
-      return /[.!?。！？]$/.test(acc) ? `${acc} ${seg}` : `${acc}. ${seg}`;
-    }, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  // Trim trailing blank lines while keeping internal line breaks and \n\n participant separators intact
+  while (outputLines.length > 0 && outputLines[outputLines.length - 1] === '') {
+    outputLines.pop();
+  }
 
-  // Cross-turn deduplication so echoed fragments across speaker/line breaks ("child. child.", "boy. boy.") collapse
-  const cleanedText = deduplicateRepeatedText(joined).replace(/\s+/g, ' ').trim();
+  const cleanedText = outputLines.join('\n').trim();
 
   return {
     cleanedText,
@@ -1281,10 +1469,49 @@ export const cleanTranscriptWithPipeline = async (
   });
 };
 
+function splitTranscriptForTranslation(input: string, maxChars = 2000): string[] {
+  const normalized = input.trim();
+  if (normalized.length <= maxChars) return [normalized];
+  const lines = normalized.split(/\r?\n/);
+  const chunks: string[] = [];
+  let current = '';
+
+  for (const line of lines) {
+    if (line.length > maxChars) {
+      if (current) {
+        chunks.push(current);
+        current = '';
+      }
+      const sentences = line.split(/(?<=[.!?。！？])\s+/);
+      let sBuf = '';
+      for (const s of sentences) {
+        if (sBuf && sBuf.length + s.length + 1 > maxChars) {
+          chunks.push(sBuf);
+          sBuf = s;
+        } else {
+          sBuf = sBuf ? `${sBuf} ${s}` : s;
+        }
+      }
+      if (sBuf) chunks.push(sBuf);
+      continue;
+    }
+
+    if (current && current.length + line.length + 1 > maxChars) {
+      chunks.push(current);
+      current = line;
+    } else {
+      current = current ? `${current}\n${line}` : line;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks.filter((c) => c.trim().length > 0);
+}
+
 export const translateTranscriptToEnglish = async (
   params: {
     rawText: string;
     fileName?: string;
+    force?: boolean;
   },
   postJson: <T = any>(url: string, payload: any) => Promise<T>
 ): Promise<{
@@ -1293,10 +1520,64 @@ export const translateTranscriptToEnglish = async (
   preservedPronounsCount: number;
   translatedAt?: string;
 }> => {
-  return postJson('/api/translate-english', {
-    text: params.rawText,
-    fileName: params.fileName || 'Transcript',
-  });
+  const trimmed = (params.rawText || '').trim();
+  if (!trimmed || (!params.force && !needsEnglishTranslation(trimmed))) {
+    return {
+      translatedText: trimmed,
+      wordCount: countWords(trimmed),
+      preservedPronounsCount: countPreservedPronouns(trimmed),
+      translatedAt: new Date().toISOString(),
+    };
+  }
+
+  // Split long transcripts (> 400 words / > 2,000 chars) into sequential <= 2,000-char chunks
+  // so no single /api/translate-english request ever stalls or times out.
+  const chunks =
+    trimmed.length > 2000 || countWords(trimmed) > 400
+      ? splitTranscriptForTranslation(trimmed, 2000)
+      : [trimmed];
+
+  const translatedChunks: string[] = [];
+  let lastTranslatedAt: string | undefined;
+
+  for (const chunk of chunks) {
+    if (!params.force && !needsEnglishTranslation(chunk)) {
+      translatedChunks.push(chunk);
+      continue;
+    }
+    const res = await postJson<{
+      translatedText: string;
+      translatedAt?: string;
+    }>('/api/translate-english', {
+      text: chunk,
+      fileName: params.fileName || 'Transcript',
+      force: Boolean(params.force),
+    });
+    let piece = (res?.translatedText || '').trim();
+    if (!piece || hasExcessiveCjk(piece, 0.1)) {
+      throw new Error(
+        'Translation returned untranslated Chinese characters instead of English. Please click Re-Translate to retry.'
+      );
+    }
+    if (hasUntranslatedEmbeddedCjk(piece)) {
+      piece = applyEmbeddedCjkGlossary(piece);
+    }
+    translatedChunks.push(piece);
+    if (res?.translatedAt) lastTranslatedAt = res.translatedAt;
+  }
+
+  const joined = applyEmbeddedCjkGlossary(translatedChunks.filter(Boolean).join('\n').trim());
+  if (hasExcessiveCjk(joined, 0.1)) {
+    throw new Error(
+      'Translation output still contains excessive Chinese characters. Please click Re-Translate to retry.'
+    );
+  }
+  return {
+    translatedText: joined,
+    wordCount: countWords(joined),
+    preservedPronounsCount: countPreservedPronouns(joined),
+    translatedAt: lastTranslatedAt || new Date().toISOString(),
+  };
 };
 
 export const aiCleanTranscript = cleanTranscriptWithPipeline;

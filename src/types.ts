@@ -8,22 +8,54 @@ export type ActiveModule =
   | 'module3_decode'
   | 'module4_cross';
 
+export type AudienceCohort = 'Mummy with Kids' | 'Elderly';
+
+export type ProductTaxonomyBucket =
+  | 'Supplements'
+  | 'Probiotics'
+  | 'Yogurt'
+  | 'Fruits & Vegetables'
+  | 'Other Food/Beverage';
+
+export interface BrandProductLink {
+  brand: string;
+  productCategory: ProductTaxonomyBucket;
+  specificItem?: string;
+}
+
 export interface ADKOTMActivities {
   dailyRoutine: string | null;
   shoppingBehaviour: string | null;
   foodConsumptionBehaviour: string | null;
   foodPreparation: string | null;
   eatingContext: string | null;
+  gutHealthRemedies?: string[] | null;
 }
 
 export interface ADKOTMDemographic {
   gender: string | null;
   age: string | null; // e.g. "32", "25-34", "68 (Elderly)", or null
-  residentialLocation: string | null; // RL
+  residentialLocation: string | null; // RL (strictly home district/area, never fieldwork mall)
   residentialDistrict: string | null; // e.g. "Kepong", "Ampang", "Petaling Jaya"
   educationLevel: string | null; // e.g. "Secondary / SPM", "Diploma", "Bachelor's Degree", "Master's", or null
   householdComposition: string | null;
-  familyRole: string | null; // FR: Mums, Dads, Elderly
+  childProfile?: string | null; // Child age/gender details separated strictly from participant Family Role [FR]
+  familyRole: string | null; // FR: Strictly participant role (Mum, Dad, Parent, Grandparent, Guardian, Adult Self-Consumer)
+  cohortSegment?: AudienceCohort | null; // Explicitly Mummy with Kids vs. Elderly
+}
+
+export type ParticipantRoleValue =
+  | 'Mum'
+  | 'Dad'
+  | 'Parent (Unspecified Gender)'
+  | 'Grandparent'
+  | 'Guardian'
+  | 'Adult Self-Consumer';
+
+export interface ParticipantProfile {
+  participantRole: ParticipantRoleValue;
+  householdContext: string | null;
+  detectionConfidence: 'Explicit' | 'Inferred from Q&A' | 'Manual';
 }
 
 export interface ADKOTMKnowledge {
@@ -40,6 +72,7 @@ export interface ADKOTMObjects {
   productCategory: string | null;
   brandPreferences: string | null; // PP1: Brands / sub-categories
   productPreference: string | null;
+  brandProductLinks?: BrandProductLink[] | null; // Explicit brand -> parent product bucket pairing
 }
 
 export interface ADKOTMTime {
@@ -95,6 +128,11 @@ export interface ADKOTMFieldItem {
   status: ADKOTMFieldStatus;
   reasoning?: string | null;
   source?: 'transcript' | 'filename_metadata' | 'session_metadata' | 'manual';
+  participant_id?: string;
+  occurrence_index?: number;
+  line?: number;
+  start?: number;
+  end?: number;
 }
 
 export type CopilotTab = 'chat' | 'suggestions' | 'normalize' | 'gaps' | 'rules';
@@ -110,6 +148,8 @@ export interface CopilotFieldSuggestion {
   confidence: ADKOTMConfidence;
   reasoning?: string | null;
   source?: string;
+  participant_id?: string;
+  occurrence_index?: number;
 }
 
 export interface UncodedSignal {
@@ -146,6 +186,8 @@ export interface MissedSignalSuggestion {
   suggestedCode: string;
   reason: string;
   matchedKeyword?: string;
+  participant_id?: string;
+  occurrence_index?: number;
 }
 
 export interface TaxonomyMergeProposal {
@@ -175,6 +217,18 @@ export interface CustomTaxonomyCategory {
   createdAt: string;
 }
 
+export interface ADKOTMExtractedSpan {
+  line: number;
+  start: number;
+  end: number;
+  category: ADKOTMDimensionKey;
+  code: string;
+  label: string;
+  quote: string;
+  participant_id?: string;
+  occurrence_index?: number;
+}
+
 export interface ADKOTMDecode {
   activities: ADKOTMActivities;
   demographic: ADKOTMDemographic;
@@ -196,6 +250,10 @@ export interface ADKOTMDecode {
     field: string;
     quote: string;
   }[];
+  // Top-level uncollapsed line-by-line extracted phrases for lossless inline highlighting
+  extractedSpans?: ADKOTMExtractedSpan[];
+  // Detected interview participant identity (separated strictly from child details)
+  participantProfile?: ParticipantProfile;
   // Structured Human-in-the-Loop Copilot state per ADKOTM parameter key
   fieldStates?: Record<string, ADKOTMFieldItem>;
   fieldDetails?: Record<string, ADKOTMFieldEvidence>;
@@ -313,6 +371,7 @@ export interface ADKOTMDistributionSummary {
 
 export interface TranscriptCleaningOptions {
   removeInterviewer: boolean;
+  removeQuestions: boolean;
   removeFillers: boolean;
   removePhatic: boolean;
   removeNoise: boolean;
@@ -455,3 +514,32 @@ export interface AiVersionHistoryItem {
   reverted?: boolean;
   revertedAt?: number;
 }
+
+// ─── Step 4: Sentiment & Polarity Types ──────────────────────────────────────
+
+export type SentimentPolarity = 'Positive' | 'Neutral' | 'Negative';
+
+export interface VerifiedCodedStatement {
+  quoteId: string;
+  recordId: string;
+  respondent: string;
+  participantRole: string | null;
+  householdContext: string | null;
+  dimension: ADKOTMDimensionKey;
+  code: string;
+  subCode: string;
+  statement: string;
+  products: string[];
+  brands: string[];
+}
+
+export interface StatementPolarityResult {
+  quoteId: string;
+  polarity: SentimentPolarity;
+  driverNote: string;
+  source: 'gemini' | 'heuristic' | 'manual';
+  modelUsed?: string;
+}
+
+export type StatementPolarityMap = Record<string, StatementPolarityResult>;
+

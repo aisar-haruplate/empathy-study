@@ -1,15 +1,25 @@
 import type {
   ADKOTMDecode,
   ADKOTMDimensionKey,
+  ADKOTMExtractedSpan,
   ADKOTMFieldConfidence,
   ADKOTMFieldItem,
   ADKOTMFieldStatus,
   InterviewRecord,
   InterviewReviewStatus,
   MissedSignalSuggestion,
+  ParticipantRoleValue,
   TaxonomyMergeProposal,
 } from '../types';
 import { isAnalysisEligibleRecord } from './recordEligibility';
+import { ADKOTM_COLORS } from './adkotmColors';
+import { linkBrandsToProductCategories } from './taxonomyCategories';
+import {
+  segmentTranscriptParticipants,
+  verifyScopedEvidenceQuote,
+  type ParticipantBlock,
+  type QuoteScopeOptions,
+} from './participantSegmentation';
 
 export interface ADKOTMParameterDef {
   key: string;
@@ -36,57 +46,57 @@ export const ADKOTM_DIMENSION_STYLES: Record<
 > = {
   O: {
     key: 'O',
-    name: 'Object',
-    badgeClass: 'bg-[#FEFBEB] text-[#6B5306] border-[#F7D147]',
-    highlightClass: 'bg-[#FEFBEB] text-[#292524] border-b-2 border-[#F7D147]',
-    activeHighlightClass: 'bg-[#FEF4C7] text-[#292524] ring-2 ring-[#F7D147] border-b-2 border-[#D4AD1F]',
-    borderAccentClass: 'border-[#F7D147]',
-    dotClass: 'bg-[#F7D147]',
+    name: ADKOTM_COLORS.O.name,
+    badgeClass: ADKOTM_COLORS.O.badgeClass,
+    highlightClass: ADKOTM_COLORS.O.highlightClass,
+    activeHighlightClass: ADKOTM_COLORS.O.activeHighlightClass,
+    borderAccentClass: ADKOTM_COLORS.O.borderAccentClass,
+    dotClass: ADKOTM_COLORS.O.dotClass,
   },
   A: {
     key: 'A',
-    name: 'Activity',
-    badgeClass: 'bg-[#F2FBF8] text-[#1E4D42] border-[#96D6C7]',
-    highlightClass: 'bg-[#F2FBF8] text-[#292524] border-b-2 border-[#96D6C7]',
-    activeHighlightClass: 'bg-[#DDF5EE] text-[#1E4D42] ring-2 ring-[#96D6C7] border-b-2 border-[#5AB8A3]',
-    borderAccentClass: 'border-[#96D6C7]',
-    dotClass: 'bg-[#96D6C7]',
+    name: ADKOTM_COLORS.A.name,
+    badgeClass: ADKOTM_COLORS.A.badgeClass,
+    highlightClass: ADKOTM_COLORS.A.highlightClass,
+    activeHighlightClass: ADKOTM_COLORS.A.activeHighlightClass,
+    borderAccentClass: ADKOTM_COLORS.A.borderAccentClass,
+    dotClass: ADKOTM_COLORS.A.dotClass,
   },
   K: {
     key: 'K',
-    name: 'Knowledge',
-    badgeClass: 'bg-[#F2F7FC] text-[#234B78] border-[#528BCA]/50',
-    highlightClass: 'bg-[#F2F7FC] text-[#292524] border-b-2 border-[#528BCA]/75',
-    activeHighlightClass: 'bg-[#E1EEF9] text-[#234B78] ring-2 ring-[#528BCA] border-b-2 border-[#528BCA]',
-    borderAccentClass: 'border-[#528BCA]/60',
-    dotClass: 'bg-[#528BCA]',
+    name: ADKOTM_COLORS.K.name,
+    badgeClass: ADKOTM_COLORS.K.badgeClass,
+    highlightClass: ADKOTM_COLORS.K.highlightClass,
+    activeHighlightClass: ADKOTM_COLORS.K.activeHighlightClass,
+    borderAccentClass: ADKOTM_COLORS.K.borderAccentClass,
+    dotClass: ADKOTM_COLORS.K.dotClass,
   },
   D: {
     key: 'D',
-    name: 'Demographic',
-    badgeClass: 'bg-[#F3F5FD] text-[#33418A] border-[#7C8CE0]/55',
-    highlightClass: 'bg-[#F3F5FD] text-[#292524] border-b-2 border-[#7C8CE0]/80',
-    activeHighlightClass: 'bg-[#E4E8FA] text-[#33418A] ring-2 ring-[#7C8CE0] border-b-2 border-[#7C8CE0]',
-    borderAccentClass: 'border-[#7C8CE0]/60',
-    dotClass: 'bg-[#7C8CE0]',
+    name: ADKOTM_COLORS.D.name,
+    badgeClass: ADKOTM_COLORS.D.badgeClass,
+    highlightClass: ADKOTM_COLORS.D.highlightClass,
+    activeHighlightClass: ADKOTM_COLORS.D.activeHighlightClass,
+    borderAccentClass: ADKOTM_COLORS.D.borderAccentClass,
+    dotClass: ADKOTM_COLORS.D.dotClass,
   },
   T: {
     key: 'T',
-    name: 'Timing',
-    badgeClass: 'bg-[#FBEAE9] text-[#7A3A36] border-[#D97A75]/55',
-    highlightClass: 'bg-[#FBEAE9] text-[#292524] border-b-2 border-[#D97A75]/85',
-    activeHighlightClass: 'bg-[#F5D6D4] text-[#7A3A36] ring-2 ring-[#D97A75] border-b-2 border-[#D97A75]',
-    borderAccentClass: 'border-[#D97A75]/60',
-    dotClass: 'bg-[#D97A75]',
+    name: ADKOTM_COLORS.T.name,
+    badgeClass: ADKOTM_COLORS.T.badgeClass,
+    highlightClass: ADKOTM_COLORS.T.highlightClass,
+    activeHighlightClass: ADKOTM_COLORS.T.activeHighlightClass,
+    borderAccentClass: ADKOTM_COLORS.T.borderAccentClass,
+    dotClass: ADKOTM_COLORS.T.dotClass,
   },
   M: {
     key: 'M',
-    name: 'Metadata',
-    badgeClass: 'bg-[#FDF4F3] text-[#7A3A36] border-[#F6BEBA]',
-    highlightClass: 'bg-[#FDF4F3] text-[#292524] border-b-2 border-[#F6BEBA]',
-    activeHighlightClass: 'bg-[#FAE5E3] text-[#7A3A36] ring-2 ring-[#F6BEBA] border-b-2 border-[#E39A94]',
-    borderAccentClass: 'border-[#F6BEBA]',
-    dotClass: 'bg-[#F6BEBA]',
+    name: ADKOTM_COLORS.M.name,
+    badgeClass: ADKOTM_COLORS.M.badgeClass,
+    highlightClass: ADKOTM_COLORS.M.highlightClass,
+    activeHighlightClass: ADKOTM_COLORS.M.activeHighlightClass,
+    borderAccentClass: ADKOTM_COLORS.M.borderAccentClass,
+    dotClass: ADKOTM_COLORS.M.dotClass,
   },
 };
 
@@ -185,6 +195,14 @@ export const ADKOTM_PARAMETER_CATALOG: ADKOTMParameterDef[] = [
     dimensionLabel: 'Activities',
     placeholder: 'e.g. Family dinner at home',
   },
+  {
+    key: 'gutHealthRemedies',
+    label: 'Digestive / Gut Health Remedies',
+    dimension: 'A',
+    dimensionLabel: 'Activities',
+    isArray: true,
+    placeholder: 'e.g. Probiotic drinks, Store-bought yogurt, Homemade buttermilk, Drink water',
+  },
 
   // K - Knowledge
   {
@@ -213,13 +231,27 @@ export const ADKOTM_PARAMETER_CATALOG: ADKOTMParameterDef[] = [
 
   // D - Demographics
   {
+    key: 'cohortSegment',
+    label: 'Cohort Segment',
+    dimension: 'D',
+    dimensionLabel: 'Demographics',
+    placeholder: 'Mummy with Kids | Elderly',
+  },
+  {
     key: 'familyRole',
     label: 'Family Role [FR]',
     shortCode: 'FR',
     dimension: 'D',
     dimensionLabel: 'Demographics',
     defaultForPopover: true,
-    placeholder: 'Mum | Dad | Elderly',
+    placeholder: 'Mum | Dad | Parent | Grandparent | Adult Self-Consumer',
+  },
+  {
+    key: 'childProfile',
+    label: 'Child Profile / Age Group',
+    dimension: 'D',
+    dimensionLabel: 'Demographics',
+    placeholder: 'e.g. 1 grown-up son, 5yo girl, 2yo boy',
   },
   {
     key: 'residentialLocation',
@@ -296,7 +328,15 @@ export const ADKOTM_PARAMETER_CATALOG: ADKOTMParameterDef[] = [
     placeholder: 'e.g. Regular grocery run, Child constipation',
   },
 
-  // M - Metadata
+  // M - Metadata & Motivation / Preference
+  {
+    key: 'motivationPreference',
+    label: 'Motivation / Preference',
+    dimension: 'M',
+    dimensionLabel: 'Metadata',
+    defaultForPopover: true,
+    placeholder: 'e.g. Likes fruits, dislikes vege, wants gut support',
+  },
   {
     key: 'interviewLocation',
     label: 'Interview Location [IL]',
@@ -317,6 +357,19 @@ export const ADKOTM_PARAMETER_CATALOG: ADKOTMParameterDef[] = [
 export const ADKOTM_PARAM_MAP = new Map<string, ADKOTMParameterDef>(
   ADKOTM_PARAMETER_CATALOG.map((p) => [p.key, p])
 );
+
+/**
+ * Strips any ungrouped instance suffix (e.g. `residentialLocation__2` -> `residentialLocation`)
+ * so every standalone extracted phrase maps back to its base ADKOTM parameter metadata.
+ */
+export function getBaseParamKey(fieldKey: string): string {
+  const sepIdx = fieldKey.indexOf('__');
+  return sepIdx === -1 ? fieldKey : fieldKey.slice(0, sepIdx);
+}
+
+export function getParamDefForKey(fieldKey: string): ADKOTMParameterDef | undefined {
+  return ADKOTM_PARAM_MAP.get(getBaseParamKey(fieldKey));
+}
 
 export function stripRecordingExtension(fileName: string): string {
   return String(fileName || '')
@@ -401,9 +454,20 @@ function normalizeForSpanMatch(text: string): {
  */
 export function verifyEvidenceQuote(
   transcript: string,
-  quote: string | null | undefined
+  quote: string | null | undefined,
+  scope?: QuoteScopeOptions,
+  precomputedBlocks?: ParticipantBlock[]
 ): GroundedQuoteMatch | null {
   if (!transcript || !quote) return null;
+  if (scope?.participantId || scope?.occurrenceIndex !== undefined) {
+    const scoped = verifyScopedEvidenceQuote(transcript, quote, scope, precomputedBlocks);
+    if (!scoped) return null;
+    return {
+      matchedText: scoped.matchedText,
+      start: scoped.start,
+      end: scoped.end,
+    };
+  }
   const cleanedQuote = String(quote).trim().replace(/^["']+|["']+$/g, '').trim();
   if (cleanedQuote.length < 2) return null;
 
@@ -439,10 +503,15 @@ export function verifyEvidenceQuote(
 function sanitizeCodeValue(val: unknown): string | null {
   if (val === null || val === undefined) return null;
   if (Array.isArray(val)) {
-    const joined = val.map((v) => String(v || '').trim()).filter(Boolean).join(', ');
+    const joined = val
+      .map((v) => String(v || '').replace(/^\[Respondent\s*#?\d+\]\s*/i, '').trim())
+      .filter(Boolean)
+      .join(', ');
     return joined || null;
   }
-  const str = String(val).trim();
+  const str = String(val)
+    .replace(/^\[Respondent\s*#?\d+\]\s*/i, '')
+    .trim();
   if (!str || str.toLowerCase() === 'null' || str.toLowerCase() === 'unstated' || str.toLowerCase() === 'none') {
     return null;
   }
@@ -573,6 +642,28 @@ export function enforceStrictGrounding(
 
     const atomicCode = atomizeQuoteScopedCode(code, grounded.matchedText);
 
+    // Hard guard: NEVER allow retail mall / fieldwork venue names into Residential Location [RL]
+    if (param.key === 'residentialLocation' && isRetailVenueName(atomicCode)) {
+      if (!result.interviewLocation?.code) {
+        result.interviewLocation = {
+          code: atomicCode,
+          evidence_quote: grounded.matchedText,
+          confidence,
+          status: 'STAGED',
+          reasoning: 'Reassigned from [RL] to [IL] because this is a retail fieldwork venue, not a home district.',
+          source: 'transcript',
+        };
+      }
+      result[param.key] = {
+        code: null,
+        evidence_quote: null,
+        confidence: 'NULL',
+        status: 'STAGED',
+        reasoning: null,
+      };
+      continue;
+    }
+
     result[param.key] = {
       code: atomicCode,
       evidence_quote: grounded.matchedText,
@@ -580,12 +671,45 @@ export function enforceStrictGrounding(
       status: 'STAGED',
       reasoning,
       source: 'transcript',
+      ...(raw?.participant_id ? { participant_id: raw.participant_id } : {}),
+      ...(typeof raw?.occurrence_index === 'number' ? { occurrence_index: raw.occurrence_index } : {}),
+      ...(typeof raw?.line === 'number' ? { line: raw.line } : {}),
+      ...(typeof raw?.start === 'number' ? { start: raw.start } : {}),
+      ...(typeof raw?.end === 'number' ? { end: raw.end } : {}),
     };
   }
 
   deduplicateSameDimensionOverlaps(result, transcript);
 
   return result;
+}
+
+const RETAIL_VENUE_PATTERN =
+  /\b(jaya\s*grocer|village\s*grocer|aeon|lotus'?s?|nsk|brem\s*mall|elmina\s*lakeside|mall|supermarket|hypermarket|grocer|tesco|giant|mydin|econsave|mercato|cold\s*storage|hero\s*market|ben'?s\s*independent)\b/i;
+
+export function isRetailVenueName(value: string | null | undefined): boolean {
+  if (!value) return false;
+  return RETAIL_VENUE_PATTERN.test(value);
+}
+
+export function inferAudienceCohort(
+  cohortRaw?: string | null,
+  familyRole?: string | null,
+  age?: string | null,
+  household?: string | null
+): 'Mummy with Kids' | 'Elderly' | null {
+  const combined = `${cohortRaw || ''} ${familyRole || ''} ${household || ''}`.toLowerCase();
+  if (/\b(elderly|senior|retiree|retired|grandma|grandpa|grandfather|grandmother|uncle|auntie|60\+|65\+|70\+)\b/.test(combined)) {
+    return 'Elderly';
+  }
+  if (age) {
+    const numMatch = age.match(/\d{2}/);
+    if (numMatch && Number(numMatch[0]) >= 55) return 'Elderly';
+  }
+  if (/\b(mummy|mum|mom|mother|mama|parent|kids|child|children|toddler|baby|daughter|son|dad|father)\b/.test(combined)) {
+    return 'Mummy with Kids';
+  }
+  return null;
 }
 
 /**
@@ -748,20 +872,90 @@ function getEffectiveCode(item?: ADKOTMFieldItem): string | null {
 
 /**
  * Synchronizes flat ADKOTMDecode properties (`activities`, `demographic`, `knowledge`, `objects`, `time`, `metadata`, `postAnalysisCodes`, `evidenceQuotes`)
- * from structured `fieldStates`, preserving backward compatibility with charts, maps, exports, and Step 4 formulas.
+ * from ungrouped standalone `fieldStates` (`key`, `key__2`, `key__3`, ...), keeping Step 3 items
+ * completely ungrouped while aggregating strictly for Step 4 Cross-Analysis & Exports.
  */
+const CHILD_ONLY_DESCRIPTOR_RE =
+  /^(?:(?:a|the|my|one|two|three|\d+)\s+)?(?:(?:already\s+)?grown[- ]?up\s+)?(?:(?:young|small|little|older|eldest|youngest|primary|toddler|school[- ]?age)\s+)?(?:boy|boys|girl|girls|son|sons|daughter|daughters|child|children|kid|kids|toddler|toddlers|baby|babies|infant|teen|teenager|already\s+grown\s+up|\d+\s*(?:yo|y\.?o\.?|years?\s*old|months?\s*old)(?:\s+(?:boy|girl|son|daughter|child|kid))?)(?:\s*(?:,|and|&)\s*(?:\d+\s*(?:yo|y\.?o\.?|years?\s*old)\s*)?(?:boy|girl|son|daughter|child|kid)s?)*$/i;
+
+export function isChildDescriptorNotParticipantRole(val: string | null | undefined): boolean {
+  const clean = String(val || '').trim();
+  if (!clean) return false;
+  if (/\b(mum|mummy|mom|mother|mama|dad|daddy|father|papa|parent|grandparent|grandma|grandpa|elderly|guardian|self[- ]?consumer)\b/i.test(clean)) {
+    return false;
+  }
+  return CHILD_ONLY_DESCRIPTOR_RE.test(clean);
+}
+
+export function normalizeParticipantRoleToFR(role: ParticipantRoleValue | string | null | undefined): string | null {
+  const clean = String(role || '').trim();
+  if (!clean || isChildDescriptorNotParticipantRole(clean)) return null;
+  if (clean === 'Parent (Unspecified Gender)') return 'Parent';
+  if (/^(mum|mummy|mom|mother|mama)$/i.test(clean)) return 'Mum';
+  if (/^(dad|daddy|father|papa)$/i.test(clean)) return 'Dad';
+  if (/^(parent|parents|parent \(unspecified gender\))$/i.test(clean)) return 'Parent';
+  if (/^(grandparent|grandma|grandpa|grandmother|grandfather)$/i.test(clean)) return 'Grandparent';
+  if (/^guardian$/i.test(clean)) return 'Guardian';
+  if (/^(adult self-consumer|self|self-consumer|adult)$/i.test(clean)) return 'Adult Self-Consumer';
+  return clean;
+}
+
+export function formatParticipantRoleBadgeLabel(role: ParticipantRoleValue | string | null | undefined): string {
+  const clean = String(role || '').trim();
+  if (clean === 'Parent (Unspecified Gender)') return 'Parent';
+  if (clean === 'Adult Self-Consumer') return 'Self';
+  return clean || 'Parent';
+}
+
 export function syncFlatDecodeFromFieldStates(
   fieldStates: Record<string, ADKOTMFieldItem>,
   baseDecode?: Partial<ADKOTMDecode>
 ): ADKOTMDecode {
-  const val = (key: string): string | null => getEffectiveCode(fieldStates[key]);
+  const entries = Object.entries(fieldStates || {});
 
-  const fr = val('familyRole');
-  const rl = val('residentialLocation');
+  const val = (baseKey: string): string | null => {
+    const parts: string[] = [];
+    const seen = new Set<string>();
+    for (const [k, item] of entries) {
+      if (getBaseParamKey(k) !== baseKey) continue;
+      const code = getEffectiveCode(item);
+      if (!code) continue;
+      for (const token of code.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean)) {
+        const low = token.toLowerCase();
+        if (!seen.has(low)) {
+          seen.add(low);
+          parts.push(token);
+        }
+      }
+    }
+    return parts.length > 0 ? parts.join(', ') : null;
+  };
+
+  const rawFr = val('familyRole');
+  const profileFr = normalizeParticipantRoleToFR(baseDecode?.participantProfile?.participantRole);
+  const fr =
+    (rawFr && !isChildDescriptorNotParticipantRole(rawFr) ? rawFr : null) ||
+    profileFr;
+  const childProfile = val('childProfile');
+  const rawRl = val('residentialLocation');
+  const rlParts = (rawRl || '')
+    .split(/[,;]+/)
+    .map((s) => s.trim())
+    .filter((s) => s && !isRetailVenueName(s));
+  const rl = rlParts.length > 0 ? rlParts.join(', ') : null;
   const aw = val('awarenessOnGutHealth');
   const pp = val('productsPurchased');
   const pp1 = val('brandPreferences');
-  const il = val('interviewLocation');
+  const il = val('interviewLocation') || (rawRl && isRetailVenueName(rawRl) ? rawRl : null);
+  const age = val('age');
+  const household = val('householdComposition') || childProfile || baseDecode?.participantProfile?.householdContext || null;
+  const cohortSegment = inferAudienceCohort(val('cohortSegment'), fr, age, household);
+  const brandProductLinks = linkBrandsToProductCategories(
+    pp1,
+    [pp, val('productCategory'), val('supplementProducts'), val('foodProducts')]
+      .filter(Boolean)
+      .join(', ')
+  );
 
   const rawAwarenessLevel = val('awarenessLevel');
   const normalizedAwarenessLevel: 'Aware' | 'Not Aware' | null =
@@ -774,15 +968,17 @@ export function syncFlatDecodeFromFieldStates(
       : null;
 
   const evidenceQuotes: ADKOTMDecode['evidenceQuotes'] = [];
-  for (const param of ADKOTM_PARAMETER_CATALOG) {
-    const item = fieldStates[param.key];
+  for (const [k, item] of entries) {
     if (!item || item.status === 'REJECTED') continue;
+    const baseKey = getBaseParamKey(k);
+    const param = ADKOTM_PARAM_MAP.get(baseKey);
+    if (!param) continue;
     const code = sanitizeCodeValue(item.code);
     const quote = sanitizeCodeValue(item.evidence_quote);
     if (code && quote) {
       evidenceQuotes.push({
         code: param.shortCode || param.dimension,
-        field: param.key,
+        field: baseKey,
         quote,
       });
     }
@@ -795,15 +991,18 @@ export function syncFlatDecodeFromFieldStates(
       foodConsumptionBehaviour: val('foodConsumptionBehaviour'),
       foodPreparation: val('foodPreparation'),
       eatingContext: val('eatingContext'),
+      gutHealthRemedies: splitArrayCode(val('gutHealthRemedies')),
     },
     demographic: {
       gender: val('gender'),
-      age: val('age'),
+      age,
       residentialLocation: rl,
       residentialDistrict: rl,
       educationLevel: val('educationLevel'),
-      householdComposition: val('householdComposition'),
+      householdComposition: household,
+      childProfile,
       familyRole: fr,
+      cohortSegment,
     },
     knowledge: {
       awarenessOnGutHealth: aw,
@@ -818,6 +1017,7 @@ export function syncFlatDecodeFromFieldStates(
       productCategory: val('productCategory'),
       brandPreferences: pp1,
       productPreference: val('productPreference'),
+      brandProductLinks: brandProductLinks.length > 0 ? brandProductLinks : null,
     },
     time: {
       purchaseFrequency: val('purchaseFrequency'),
@@ -839,6 +1039,8 @@ export function syncFlatDecodeFromFieldStates(
       IL: il,
     },
     evidenceQuotes,
+    extractedSpans: baseDecode?.extractedSpans,
+    participantProfile: baseDecode?.participantProfile,
     fieldStates,
     customFields: baseDecode?.customFields,
     missedSignals: baseDecode?.missedSignals,
@@ -859,6 +1061,7 @@ function readFlatFieldValue(decode: ADKOTMDecode, key: string): string | null {
     case 'residentialLocation': return sanitizeCodeValue(decode.postAnalysisCodes?.RL ?? decode.demographic?.residentialLocation);
     case 'educationLevel': return sanitizeCodeValue(decode.demographic?.educationLevel);
     case 'householdComposition': return sanitizeCodeValue(decode.demographic?.householdComposition);
+    case 'childProfile': return sanitizeCodeValue(decode.demographic?.childProfile);
     case 'familyRole': return sanitizeCodeValue(decode.postAnalysisCodes?.FR ?? decode.demographic?.familyRole);
     case 'awarenessOnGutHealth': return sanitizeCodeValue(decode.postAnalysisCodes?.AW ?? decode.knowledge?.awarenessOnGutHealth);
     case 'awarenessLevel': return sanitizeCodeValue(decode.knowledge?.awarenessLevel);
@@ -1022,135 +1225,551 @@ export interface TranscriptHighlightSegment {
   label?: string;
 }
 
+const AWKWARD_FRAGMENT_RE =
+  /^(?:eat|drink|buy|take|have|got|even|don|dont|don't|like|not|very|just|also|still|only|and|or|but|so|then|even\s+don(?:'t)?\s+like)$/i;
+
+const INTERVIEWER_PITCH_GUARD_RE =
+  /\b(?:we\s+are\s+(?:planning|going|trying)\s+to\s+(?:create|build|develop|launch|make)\s+a\s+product|we\s+want\s+to\s+study\s+children'?s\s+(?:excretion|gut|digestion)|(?:five|5|ten|10)\s*(?:ringgit|rm)\s+voucher|haruplate|thank\s+you\s+for\s+(?:your\s+time|participating|joining)|this\s+survey\s+is\s+about|may\s+i\s+record|just\s+a\s+few\s+questions)\b/i;
+
+const SMALL_TALK_BANTER_RE =
+  /\b(?:happy\s+wife\s*,?\s*happy\s+life|we\s+just\s+came\s+for\s+this\s+bag|just\s+came\s+for\s+(?:this|the)\s+bag)\b/i;
+
+const KNOWLEDGE_BELIEF_CUE_RE =
+  /\b(?:good\s+(?:even\s+)?for\s+(?:digestion|gut|health|stomach)|best\s+probiotic|lactose\s+intoleran\w*|milk\s+is\s+not\s+good|gut\s+health\s+is\s+(?:very\s+)?important|for\s+digestion\s+and\s+well[\s-]*being|in\s+malaysian\s+culture|not\s+sure\s+got\s+function|no\s+gut\s+health\s+issues?|got\s+awareness|not\s+much\s+awareness)\b/i;
+
+const TIMING_MARKER_RE =
+  /\b(?:from\s+the\s+past|every\s*day|not\s+every\s*day|daily|weekly|monthly|overnight|in\s+the\s+(?:morning|evening|afternoon|night)|at\s+night|before\s+(?:bed|meal|breakfast)|after\s+(?:meal|breakfast|lunch|dinner)|when\s+(?:he|she|they|kids?)\s+grow(?:s)?\s+up|seldom|sometimes|rarely|occasionally|always|usually|often|once\s+a|twice\s+a|now|\d+\s*(?:times?|days?|weeks?|months?|hours?|minutes?))\b/i;
+
 /**
- * Builds character-offset interval transcript segments with full support for overlapping
- * and nested multi-category ADKOTM evidence_quote highlights (e.g., an Object [O] phrase
- * nested inside an Activity [A] clause).
- * Outer spans supply the primary background tint while nested granular spans layer on top.
+ * Counts word tokens in a quote (supporting English & CJK terms cleanly).
  */
-export function buildTranscriptHighlightSegments(
+function countQuoteWords(quote: string): number {
+  return quote
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+}
+
+/**
+ * Clamps a quote to a single concise clause / short sentence (max 14 words) without
+ * merging 3-4 consecutive sentences into one giant highlight block.
+ * Returns null if the quote is an interviewer pitch, small-talk banter, or cannot fit cleanly.
+ */
+export function clampAtomicClauseQuote(rawQuote: string, maxWords = 14): string | null {
+  const cleaned = cleanQuoteForMatch(rawQuote);
+  if (!cleaned || cleaned.length < 2) return null;
+  if (INTERVIEWER_PITCH_GUARD_RE.test(cleaned) || SMALL_TALK_BANTER_RE.test(cleaned)) {
+    return null;
+  }
+
+  // Split by sentence terminators to prevent 3-4 sentence merged blocks
+  const sentences = cleaned
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (sentences.length > 2) {
+    // Keep only the first substantive sentence/clause within maxWords
+    const firstValid = sentences.find((s) => countQuoteWords(s) >= 2 && countQuoteWords(s) <= maxWords);
+    if (firstValid) return firstValid;
+  }
+
+  if (countQuoteWords(cleaned) <= maxWords) {
+    return cleaned;
+  }
+
+  // Try trimming to the first clause (split on sentence boundary or semicolon/comma)
+  for (const sep of [/(?<=[.!?])\s+/, /;\s+/, /,\s+/]) {
+    const clauses = cleaned.split(sep).map((c) => c.trim()).filter(Boolean);
+    const candidate = clauses.find((c) => countQuoteWords(c) >= 2 && countQuoteWords(c) <= maxWords);
+    if (candidate) return candidate;
+  }
+
+  return null;
+}
+
+/**
+ * Enforces strict ADKOTM category boundaries and atomic 1-clause (<=14 words) quote rules:
+ * - Excludes researcher pitch lines & small-talk banter idioms ("Happy wife, happy life", "we just came for this bag")
+ * - Prevents digestive/health explanations from being misclassified as Object (O) or Activity (A)
+ * - Ensures Timing (T) spans strictly contain genuine time-of-day, frequency, or duration markers
+ */
+export function enforceAtomicClauseAndCategoryGuard(input: {
+  paramKey: string;
+  category: ADKOTMDimensionKey;
+  label: string;
+  quote: string;
+}): { paramKey: string; category: ADKOTMDimensionKey; label: string; quote: string } | null {
+  const quote = clampAtomicClauseQuote(input.quote, 14);
+  const label = String(input.label || '')
+    .replace(/^\[Respondent\s*#?\d+\]\s*/i, '')
+    .trim();
+  if (!quote || !label) return null;
+  if (INTERVIEWER_PITCH_GUARD_RE.test(label) || SMALL_TALK_BANTER_RE.test(label)) {
+    return null;
+  }
+
+  let paramKey = input.paramKey;
+  let category = input.category;
+
+  // Hard guard: retail fieldwork venues belong strictly in [IL], never [RL]
+  if (paramKey === 'residentialLocation' && isRetailVenueName(label)) {
+    paramKey = 'interviewLocation';
+    category = 'M';
+  }
+
+  // Hard guard: child age/gender descriptors ("Boy", "Already grown up", "5yo girl") belong strictly in Child Profile, NEVER Family Role [FR]
+  if (
+    paramKey === 'familyRole' &&
+    (isChildDescriptorNotParticipantRole(label) || isChildDescriptorNotParticipantRole(quote))
+  ) {
+    paramKey = 'childProfile';
+    category = 'D';
+  }
+
+  // Never tag digestive/health beliefs as Object (O) or Activity (A) -> reclassify to Knowledge (K)
+  if ((category === 'O' || category === 'A') && KNOWLEDGE_BELIEF_CUE_RE.test(quote)) {
+    paramKey = 'awarenessOnGutHealth';
+    category = 'K';
+  }
+
+  // Timing (T) must strictly contain a genuine time/frequency/duration marker (not bare actions like "pick up some rice")
+  if (category === 'T' && !TIMING_MARKER_RE.test(quote)) {
+    return null;
+  }
+
+  return { paramKey, category, label, quote };
+}
+
+/**
+ * Matches a verbatim quote strictly within unhighlighted character ranges of the transcript,
+ * preferring the target respondent block's `[startOffset, endOffset]` first (so repeated phrases
+ * like "Mummy" or "Gut health got awareness" highlight in the exact block where they were missed),
+ * then falling back to sequential forward search and finally global unmatched search.
+ */
+export function findQuoteInUnhighlightedRange(
   transcript: string,
-  fieldStates?: Record<string, ADKOTMFieldItem>
-): TranscriptHighlightSegment[] {
-  if (!transcript) return [];
-  if (!fieldStates) {
-    return [{ text: transcript, start: 0, end: transcript.length }];
-  }
+  quote: string | null | undefined,
+  claimedOffsets: Array<{ start: number; end: number }>,
+  preferredRange?: { startOffset: number; endOffset: number },
+  cursor = 0
+): { start: number; end: number; matchedText: string; advanced: boolean } | null {
+  if (!transcript || !quote) return null;
+  const cleaned = cleanQuoteForMatch(quote);
+  if (cleaned.length < 2) return null;
 
-  const candidates: TranscriptHighlightLayer[] = [];
-  for (const param of ADKOTM_PARAMETER_CATALOG) {
-    const item = fieldStates[param.key];
-    if (!item || item.status === 'REJECTED' || !sanitizeCodeValue(item.code)) continue;
-    if (item.source === 'filename_metadata' || item.source === 'session_metadata') continue;
-    const match = verifyEvidenceQuote(transcript, item.evidence_quote);
-    if (match && match.end > match.start) {
-      let spanStart = Math.max(0, Math.min(transcript.length, match.start));
-      let spanEnd = Math.max(spanStart, Math.min(transcript.length, match.end));
-      while (spanStart < spanEnd && /\s/.test(transcript[spanStart])) spanStart++;
-      while (spanEnd > spanStart && /\s/.test(transcript[spanEnd - 1])) spanEnd--;
-      if (spanEnd <= spanStart) continue;
+  const overlapsClaimed = (s: number, e: number) =>
+    claimedOffsets.some((r) => s < r.end && e > r.start);
 
-      candidates.push({
-        start: spanStart,
-        end: spanEnd,
-        fieldKey: param.key,
-        dimension: param.dimension,
-        label: param.label,
-        priority: item.status === 'ACCEPTED' || item.status === 'MANUAL' ? 2 : 1,
-      });
-    }
-  }
+  const searchWithin = (
+    boundStart: number,
+    boundEnd: number,
+    fromPos: number
+  ): { start: number; end: number; matchedText: string } | null => {
+    const safeStart = Math.max(0, Math.min(boundStart, transcript.length));
+    const safeEnd = Math.max(safeStart, Math.min(boundEnd, transcript.length));
+    const startSearch = Math.max(safeStart, Math.min(fromPos, safeEnd));
+    if (startSearch >= safeEnd) return null;
 
-  if (candidates.length === 0) {
-    return [{ text: transcript, start: 0, end: transcript.length }];
-  }
+    const slice = transcript.slice(startSearch, safeEnd);
+    const lowerSlice = slice.toLowerCase();
+    const lowerQ = cleaned.toLowerCase();
 
-  // Collect all unique character-offset breakpoints across transcript and every highlight span
-  const pointSet = new Set<number>([0, transcript.length]);
-  for (const cand of candidates) {
-    pointSet.add(Math.max(0, Math.min(transcript.length, cand.start)));
-    pointSet.add(Math.max(0, Math.min(transcript.length, cand.end)));
-  }
-  const breakpoints = Array.from(pointSet).sort((a, b) => a - b);
-
-  const segments: TranscriptHighlightSegment[] = [];
-
-  for (let i = 0; i < breakpoints.length - 1; i++) {
-    const segStart = breakpoints[i];
-    const segEnd = breakpoints[i + 1];
-    if (segEnd <= segStart) continue;
-
-    const covering = candidates.filter((c) => c.start <= segStart && c.end >= segEnd);
-    if (covering.length === 0) {
-      segments.push({
-        text: transcript.slice(segStart, segEnd),
-        start: segStart,
-        end: segEnd,
-      });
-      continue;
+    // 1. Exact or case-insensitive scan skipping overlapping claimed ranges
+    let relPos = 0;
+    while (relPos < slice.length) {
+      let idx = slice.indexOf(cleaned, relPos);
+      if (idx === -1) {
+        idx = lowerSlice.indexOf(lowerQ, relPos);
+      }
+      if (idx === -1) break;
+      const absStart = startSearch + idx;
+      const absEnd = absStart + cleaned.length;
+      if (!overlapsClaimed(absStart, absEnd)) {
+        return {
+          start: absStart,
+          end: absEnd,
+          matchedText: transcript.slice(absStart, absEnd),
+        };
+      }
+      relPos = idx + 1;
     }
 
-    // Order outermost (longest) spans first so outer behavioral clauses provide the soft tint
-    // and nested granular phrases layer cleanly on top with accent underlines/badges.
-    const orderedLayers = [...covering].sort(
-      (a, b) =>
-        (b.end - b.start) - (a.end - a.start) ||
-        b.priority - a.priority ||
-        a.start - b.start
-    );
-
-    const primary = orderedLayers[0];
-    const fieldKeys = orderedLayers.map((l) => l.fieldKey);
-    const dimensions: ADKOTMDimensionKey[] = [];
-    for (const layer of orderedLayers) {
-      if (!dimensions.includes(layer.dimension)) {
-        dimensions.push(layer.dimension);
+    // 2. Normalized whitespace / smart-quote scan within [startSearch, safeEnd]
+    const normSlice = normalizeForSpanMatch(slice);
+    const normQ = normalizeForSpanMatch(cleaned).normalized;
+    if (normQ && normQ.length >= 2) {
+      let normPos = 0;
+      while (normPos < normSlice.normalized.length) {
+        const normIdx = normSlice.normalized.indexOf(normQ, normPos);
+        if (normIdx === -1) break;
+        const absStart = startSearch + normSlice.indexMap[normIdx];
+        const lastNormPos = normIdx + normQ.length - 1;
+        const absEnd =
+          startSearch + (normSlice.indexMap[lastNormPos] ?? normSlice.indexMap[normIdx]) + 1;
+        if (!overlapsClaimed(absStart, absEnd)) {
+          return {
+            start: absStart,
+            end: absEnd,
+            matchedText: transcript.slice(absStart, absEnd),
+          };
+        }
+        normPos = normIdx + 1;
       }
     }
 
-    // Strip leading/trailing whitespace from highlighted interval edges so spaces and line breaks
-    // never render as orphaned colored slivers at line ends or before the next phrase.
-    let trimStart = segStart;
-    let trimEnd = segEnd;
-    while (trimStart < trimEnd && /\s/.test(transcript[trimStart])) trimStart++;
-    while (trimEnd > trimStart && /\s/.test(transcript[trimEnd - 1])) trimEnd--;
+    return null;
+  };
 
-    if (trimEnd <= trimStart) {
-      segments.push({
-        text: transcript.slice(segStart, segEnd),
-        start: segStart,
-        end: segEnd,
-      });
-      continue;
+  // 1. Prefer the exact respondent block when known
+  if (preferredRange && preferredRange.endOffset > preferredRange.startOffset) {
+    const inBlock = searchWithin(
+      preferredRange.startOffset,
+      preferredRange.endOffset,
+      preferredRange.startOffset
+    );
+    if (inBlock) {
+      return { ...inBlock, advanced: inBlock.start >= cursor };
+    }
+  }
+
+  // 2. Sequential forward search from moving cursor
+  const forward = searchWithin(0, transcript.length, cursor);
+  if (forward) {
+    return { ...forward, advanced: true };
+  }
+
+  // 3. Global fallback from 0 strictly skipping claimed intervals
+  if (cursor > 0) {
+    const global = searchWithin(0, transcript.length, 0);
+    if (global) {
+      return { ...global, advanced: false };
+    }
+  }
+
+  return null;
+}
+
+function cleanQuoteForMatch(quote: string | null | undefined): string {
+  if (!quote) return '';
+  return String(quote)
+    .trim()
+    .replace(/^["'\u201C\u201D\u2018\u2019]+|["'\u201C\u201D\u2018\u2019]+$/g, '')
+    .trim();
+}
+
+/**
+ * Matches a quote sequentially starting from a moving character cursor in the transcript,
+ * falling back to global search from index 0 only if the quote appears out of order.
+ */
+function findQuoteSequentially(
+  transcript: string,
+  quote: string | null | undefined,
+  cursor: number,
+  takenRanges: Array<{ start: number; end: number }>
+): GroundedQuoteMatch | null {
+  if (!transcript || !quote) return null;
+  const cleaned = cleanQuoteForMatch(quote);
+  if (cleaned.length < 2) return null;
+
+  const overlapsTaken = (s: number, e: number) =>
+    takenRanges.some((r) => s < r.end && e > r.start);
+
+  const searchFrom = (fromPos: number): GroundedQuoteMatch | null => {
+    let pos = Math.max(0, Math.min(fromPos, transcript.length));
+    const lowerT = transcript.toLowerCase();
+    const lowerQ = cleaned.toLowerCase();
+
+    // 1. Exact or case-insensitive scan skipping overlapping taken ranges
+    while (pos < transcript.length) {
+      let idx = transcript.indexOf(cleaned, pos);
+      if (idx === -1) {
+        idx = lowerT.indexOf(lowerQ, pos);
+      }
+      if (idx === -1) break;
+      const end = idx + cleaned.length;
+      if (!overlapsTaken(idx, end)) {
+        return {
+          matchedText: transcript.slice(idx, end),
+          start: idx,
+          end,
+        };
+      }
+      pos = idx + 1;
     }
 
-    if (trimStart > segStart) {
+    // 2. Normalized whitespace/smart-quote search on tail slice from fromPos
+    const tail = transcript.slice(Math.max(0, fromPos));
+    const normT = normalizeForSpanMatch(tail);
+    const normQ = normalizeForSpanMatch(cleaned).normalized;
+    if (normQ && normQ.length >= 2) {
+      let normPos = 0;
+      while (normPos < normT.normalized.length) {
+        const normIdx = normT.normalized.indexOf(normQ, normPos);
+        if (normIdx === -1) break;
+        const startOrig = Math.max(0, fromPos) + normT.indexMap[normIdx];
+        const lastNormPos = normIdx + normQ.length - 1;
+        const endOrig = Math.max(0, fromPos) + (normT.indexMap[lastNormPos] ?? normT.indexMap[normIdx]) + 1;
+        if (!overlapsTaken(startOrig, endOrig)) {
+          return {
+            matchedText: transcript.slice(startOrig, endOrig),
+            start: startOrig,
+            end: endOrig,
+          };
+        }
+        normPos = normIdx + 1;
+      }
+    }
+
+    return null;
+  };
+
+  const forward = searchFrom(cursor);
+  if (forward) return forward;
+  if (cursor > 0) {
+    return searchFrom(0);
+  }
+  return null;
+}
+
+/**
+ * Builds strictly non-overlapping character-offset transcript highlight segments
+ * (one crisp colored border per highlighted phrase, zero stacked double borders).
+ */
+export function buildTranscriptHighlightSegments(
+  transcript: string,
+  fieldStates?: Record<string, ADKOTMFieldItem>,
+  extractedSpans?: ADKOTMExtractedSpan[]
+): TranscriptHighlightSegment[] {
+  if (!transcript) return [];
+  const hasFieldStates = Boolean(fieldStates && Object.keys(fieldStates).length > 0);
+  const hasExtractedSpans = Boolean(Array.isArray(extractedSpans) && extractedSpans.length > 0);
+  if (!hasFieldStates && !hasExtractedSpans) {
+    return [{ text: transcript, start: 0, end: transcript.length }];
+  }
+
+  const segBlocks = segmentTranscriptParticipants(transcript).blocks;
+  const rawCandidates: TranscriptHighlightLayer[] = [];
+  const takenRanges: Array<{ start: number; end: number }> = [];
+
+  const pushGroundedSpan = (
+    quote: string | null | undefined,
+    meta: {
+      start?: number;
+      end?: number;
+      participantId?: string;
+      occurrenceIndex?: number;
+    },
+    target: {
+      key: string;
+      dimension: ADKOTMDimensionKey;
+      label: string;
+    },
+    priority: number,
+    cursorRef: { pos: number }
+  ) => {
+    const cleaned = cleanQuoteForMatch(quote);
+    if (!cleaned || cleaned.length < 2) return;
+
+    let match: GroundedQuoteMatch | null = null;
+
+    // 1. Exact [start, end] character offsets when stored on the item
+    if (
+      typeof meta.start === 'number' &&
+      typeof meta.end === 'number' &&
+      meta.start >= 0 &&
+      meta.end > meta.start &&
+      meta.end <= transcript.length
+    ) {
+      const slice = transcript.slice(meta.start, meta.end);
+      if (
+        slice.toLowerCase() === cleaned.toLowerCase() &&
+        !takenRanges.some((r) => meta.start! < r.end && meta.end! > r.start)
+      ) {
+        match = { matchedText: slice, start: meta.start, end: meta.end };
+      }
+    }
+
+    // 2. Scoped participant/occurrence match if available
+    if (!match && (meta.participantId || meta.occurrenceIndex !== undefined)) {
+      const scoped = verifyEvidenceQuote(
+        transcript,
+        cleaned,
+        { participantId: meta.participantId, occurrenceIndex: meta.occurrenceIndex },
+        segBlocks
+      );
+      if (scoped && !takenRanges.some((r) => scoped.start < r.end && scoped.end > r.start)) {
+        match = scoped;
+      }
+    }
+
+    // 3. Nearest non-overlapping sequential match
+    if (!match) {
+      match = findQuoteSequentially(transcript, cleaned, cursorRef.pos, takenRanges);
+    }
+
+    if (!match || match.end <= match.start) return;
+
+    let spanStart = Math.max(0, Math.min(transcript.length, match.start));
+    let spanEnd = Math.max(spanStart, Math.min(transcript.length, match.end));
+    while (spanStart < spanEnd && /\s/.test(transcript[spanStart])) spanStart++;
+    while (spanEnd > spanStart && /\s/.test(transcript[spanEnd - 1])) spanEnd--;
+    if (spanEnd <= spanStart) return;
+
+    const sliceText = transcript.slice(spanStart, spanEnd).trim();
+    if (!sliceText || AWKWARD_FRAGMENT_RE.test(sliceText)) return;
+
+    if (spanStart >= cursorRef.pos) {
+      cursorRef.pos = spanEnd;
+    }
+    takenRanges.push({ start: spanStart, end: spanEnd });
+
+    rawCandidates.push({
+      start: spanStart,
+      end: spanEnd,
+      fieldKey: target.key,
+      dimension: target.dimension,
+      label: target.label,
+      priority,
+    });
+  };
+
+  // 1. Render every active fieldStates entry (ordered by start offset)
+  const rejectedOffsets: Array<{ start: number; end: number }> = [];
+  if (fieldStates) {
+    const orderedStateEntries = Object.entries(fieldStates)
+      .map(([fieldKey, item]) => ({ fieldKey, item }))
+      .sort(
+        (a, b) =>
+          (a.item?.start ?? Number.MAX_SAFE_INTEGER) -
+          (b.item?.start ?? Number.MAX_SAFE_INTEGER)
+      );
+
+    const stateCursor = { pos: 0 };
+    for (const { fieldKey, item } of orderedStateEntries) {
+      if (!item) continue;
+      if (item.status === 'REJECTED') {
+        if (typeof item.start === 'number' && typeof item.end === 'number') {
+          rejectedOffsets.push({ start: item.start, end: item.end });
+        }
+        continue;
+      }
+      if (!sanitizeCodeValue(item.code)) continue;
+      if (item.source === 'filename_metadata' || item.source === 'session_metadata') continue;
+
+      const paramMeta = getParamDefForKey(fieldKey);
+      if (!paramMeta) continue;
+      const priority = item.status === 'ACCEPTED' || item.status === 'MANUAL' ? 3 : 2;
+
+      pushGroundedSpan(
+        item.evidence_quote,
+        {
+          start: item.start,
+          end: item.end,
+          participantId: item.participant_id,
+          occurrenceIndex: item.occurrence_index,
+        },
+        {
+          key: fieldKey,
+          dimension: paramMeta.dimension,
+          label: paramMeta.label,
+        },
+        priority,
+        stateCursor
+      );
+    }
+  }
+
+  // 2. Render any unrejected extractedSpans not already covered by fieldStates
+  if (Array.isArray(extractedSpans) && extractedSpans.length > 0) {
+    const spanCursor = { pos: 0 };
+    for (const span of extractedSpans) {
+      if (!span?.quote) continue;
+      const isRejectedSpan = rejectedOffsets.some(
+        (r) => span.start < r.end && span.end > r.start
+      );
+      if (isRejectedSpan) continue;
+      const baseItem = fieldStates?.[span.code];
+      if (baseItem && baseItem.status === 'REJECTED') continue;
+
+      const paramMeta = getParamDefForKey(span.code);
+      const dimension: ADKOTMDimensionKey =
+        span.category || paramMeta?.dimension || 'O';
+      pushGroundedSpan(
+        span.quote,
+        {
+          start: span.start,
+          end: span.end,
+          participantId: span.participant_id,
+          occurrenceIndex: span.occurrence_index,
+        },
+        {
+          key: span.code || paramMeta?.key || 'productsPurchased',
+          dimension,
+          label: paramMeta?.label || span.label || span.code,
+        },
+        1,
+        spanCursor
+      );
+    }
+  }
+
+  if (rawCandidates.length === 0) {
+    return [{ text: transcript, start: 0, end: transcript.length }];
+  }
+
+  // Strict non-overlapping span resolution:
+  // Prefer higher verification priority, then more specific atomic phrase (shorter span)
+  // over bloated whole-sentence wrappers, so two categories never stack double borders.
+  const prioritized = [...rawCandidates].sort(
+    (a, b) =>
+      b.priority - a.priority ||
+      (a.end - a.start) - (b.end - b.start) ||
+      a.start - b.start
+  );
+
+  const accepted: TranscriptHighlightLayer[] = [];
+  for (const cand of prioritized) {
+    const overlaps = accepted.some((ex) => cand.start < ex.end && cand.end > ex.start);
+    if (!overlaps) {
+      accepted.push(cand);
+    }
+  }
+
+  accepted.sort((a, b) => a.start - b.start);
+
+  const segments: TranscriptHighlightSegment[] = [];
+  let cursor = 0;
+
+  for (const span of accepted) {
+    if (span.start > cursor) {
       segments.push({
-        text: transcript.slice(segStart, trimStart),
-        start: segStart,
-        end: trimStart,
+        text: transcript.slice(cursor, span.start),
+        start: cursor,
+        end: span.start,
       });
     }
 
     segments.push({
-      text: transcript.slice(trimStart, trimEnd),
-      start: trimStart,
-      end: trimEnd,
-      fieldKey: primary.fieldKey,
-      fieldKeys,
-      dimension: primary.dimension,
-      dimensions,
-      layers: orderedLayers,
-      label: primary.label,
+      text: transcript.slice(span.start, span.end),
+      start: span.start,
+      end: span.end,
+      fieldKey: span.fieldKey,
+      fieldKeys: [span.fieldKey],
+      dimension: span.dimension,
+      dimensions: [span.dimension],
+      layers: [span],
+      label: span.label,
     });
+    cursor = span.end;
+  }
 
-    if (trimEnd < segEnd) {
-      segments.push({
-        text: transcript.slice(trimEnd, segEnd),
-        start: trimEnd,
-        end: segEnd,
-      });
-    }
+  if (cursor < transcript.length) {
+    segments.push({
+      text: transcript.slice(cursor),
+      start: cursor,
+      end: transcript.length,
+    });
   }
 
   return segments;
@@ -1187,7 +1806,26 @@ export function resolveFieldSpanOffsets(
   const item = fieldStates[fieldKey];
   if (!item || item.status === 'REJECTED' || !sanitizeCodeValue(item.code)) return null;
   if (item.source === 'filename_metadata' || item.source === 'session_metadata') return null;
-  return verifyEvidenceQuote(transcript, item.evidence_quote);
+
+  const cleaned = cleanQuoteForMatch(item.evidence_quote);
+  if (
+    cleaned &&
+    typeof item.start === 'number' &&
+    typeof item.end === 'number' &&
+    item.start >= 0 &&
+    item.end > item.start &&
+    item.end <= transcript.length
+  ) {
+    const slice = transcript.slice(item.start, item.end);
+    if (slice.toLowerCase() === cleaned.toLowerCase()) {
+      return { matchedText: slice, start: item.start, end: item.end };
+    }
+  }
+
+  return verifyEvidenceQuote(transcript, item.evidence_quote, {
+    participantId: item.participant_id,
+    occurrenceIndex: item.occurrence_index,
+  });
 }
 
 /**
@@ -1279,7 +1917,8 @@ export function buildTranscriptCroppingSegments(
   fieldStates: Record<string, ADKOTMFieldItem> | undefined,
   activeCropFieldKey: string,
   cropStart: number,
-  cropEnd: number
+  cropEnd: number,
+  extractedSpans?: ADKOTMExtractedSpan[]
 ): CroppingTranscriptSegment[] {
   if (!transcript) return [];
   const safeStart = Math.max(0, Math.min(cropStart, transcript.length));
@@ -1294,8 +1933,12 @@ export function buildTranscriptCroppingSegments(
     }
   }
 
-  const baseSegments = buildTranscriptHighlightSegments(transcript, otherStates);
-  const param = ADKOTM_PARAM_MAP.get(activeCropFieldKey);
+  const filteredSpans = Array.isArray(extractedSpans)
+    ? extractedSpans.filter((s) => s.code !== activeCropFieldKey)
+    : undefined;
+
+  const baseSegments = buildTranscriptHighlightSegments(transcript, otherStates, filteredSpans);
+  const param = getParamDefForKey(activeCropFieldKey);
   const result: CroppingTranscriptSegment[] = [];
   let insertedCrop = false;
 
@@ -1376,6 +2019,9 @@ export function buildUpdatedFieldItemFromEdit(
     evidence_quote: string | null;
     reasoning?: string | null;
     source?: ADKOTMFieldItem['source'];
+    start?: number;
+    end?: number;
+    line?: number;
   }
 ): ADKOTMFieldItem {
   const nextStatus: ADKOTMFieldStatus =
@@ -1385,13 +2031,41 @@ export function buildUpdatedFieldItemFromEdit(
       ? 'MANUAL'
       : 'MANUAL';
 
+  const nextQuote =
+    updates.evidence_quote && updates.evidence_quote.trim() ? updates.evidence_quote.trim() : null;
+  const keepPrevOffsets =
+    updates.start === undefined &&
+    updates.end === undefined &&
+    Boolean(nextQuote && prev?.evidence_quote && nextQuote === prev.evidence_quote);
+
   return {
     code: updates.code.trim(),
-    evidence_quote: updates.evidence_quote && updates.evidence_quote.trim() ? updates.evidence_quote.trim() : null,
+    evidence_quote: nextQuote,
     confidence: 'HIGH',
     status: nextStatus,
     reasoning: updates.reasoning ?? prev?.reasoning ?? 'Edited by researcher',
-    source: updates.source ?? (prev?.source && prev.source !== 'filename_metadata' && prev.source !== 'session_metadata' ? prev.source : 'manual'),
+    source:
+      updates.source ??
+      (prev?.source && prev.source !== 'filename_metadata' && prev.source !== 'session_metadata'
+        ? prev.source
+        : 'manual'),
+    ...(prev?.participant_id ? { participant_id: prev.participant_id } : {}),
+    ...(typeof prev?.occurrence_index === 'number'
+      ? { occurrence_index: prev.occurrence_index }
+      : {}),
+    ...(typeof (updates.line ?? prev?.line) === 'number'
+      ? { line: updates.line ?? prev?.line }
+      : {}),
+    ...(typeof updates.start === 'number'
+      ? { start: updates.start }
+      : keepPrevOffsets && typeof prev?.start === 'number'
+      ? { start: prev.start }
+      : {}),
+    ...(typeof updates.end === 'number'
+      ? { end: updates.end }
+      : keepPrevOffsets && typeof prev?.end === 'number'
+      ? { end: prev.end }
+      : {}),
   };
 }
 

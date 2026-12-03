@@ -18,6 +18,7 @@ import {
   Trash2,
   ChevronLeft,
   Crosshair,
+  UserCheck,
 } from 'lucide-react';
 import { AssistantIcon } from '../AssistantIcon';
 import type {
@@ -28,6 +29,8 @@ import type {
   ADKOTMFieldStatus,
   InterviewRecord,
   MissedSignalSuggestion,
+  ParticipantProfile,
+  ParticipantRoleValue,
 } from '../../types';
 import {
   ADKOTM_DIMENSION_STYLES,
@@ -38,6 +41,11 @@ import {
   buildUpdatedFieldItemFromEdit,
   computeReviewProgress,
   ensureFieldStates,
+  formatParticipantRoleBadgeLabel,
+  getBaseParamKey,
+  getParamDefForKey,
+  isChildDescriptorNotParticipantRole,
+  normalizeParticipantRoleToFR,
   nudgeSpanBoundary,
   resolveFieldSpanOffsets,
   scanMissedSignals,
@@ -57,19 +65,32 @@ interface Step3ReviewWorkspaceProps {
   onDecodeAll?: () => void;
   isBatchDecoding?: boolean;
   decodingId: string | null;
-  safePostJson: <T = any>(url: string, payload: any) => Promise<T>;
+  safePostJson: <T = any>(url: string, payload: any, options?: { timeoutMs?: number }) => Promise<T>;
   onOpenAnalytics?: () => void;
   onOpenNormalizeTags?: () => void;
   normalizationProposalsCount?: number;
   onOpenAddDecode?: () => void;
 }
 
+import { ADKOTM_COLORS } from '../../lib/adkotmColors';
+
 const POPOVER_DIMENSIONS: { key: ADKOTMDimensionKey; label: string; buttonClass: string }[] = [
-  { key: 'O', label: '+ Tag as Object', buttonClass: 'hover:bg-[#FEFBEB] text-[#6B5306] border-[#F7D147]' },
-  { key: 'A', label: '+ Tag as Activity', buttonClass: 'hover:bg-[#F2FBF8] text-[#1E4D42] border-[#96D6C7]' },
-  { key: 'K', label: '+ Tag as Knowledge', buttonClass: 'hover:bg-[#F2F7FC] text-[#234B78] border-[#528BCA]/45' },
-  { key: 'D', label: '+ Tag as Demographic', buttonClass: 'hover:bg-[#F3F5FD] text-[#33418A] border-[#7C8CE0]/50' },
-  { key: 'T', label: '+ Tag as Timing', buttonClass: 'hover:bg-[#FBEAE9] text-[#7A3A36] border-[#D97A75]/45' },
+  { key: 'O', label: '+ Tag as Object', buttonClass: ADKOTM_COLORS.O.popoverHoverClass },
+  { key: 'A', label: '+ Tag as Activity', buttonClass: ADKOTM_COLORS.A.popoverHoverClass },
+  { key: 'K', label: '+ Tag as Knowledge', buttonClass: ADKOTM_COLORS.K.popoverHoverClass },
+  { key: 'D', label: '+ Tag as Demographic', buttonClass: ADKOTM_COLORS.D.popoverHoverClass },
+  { key: 'T', label: '+ Tag as Timing', buttonClass: ADKOTM_COLORS.T.popoverHoverClass },
+];
+
+const PARTICIPANT_ROLE_OPTIONS: Array<{
+  value: ParticipantRoleValue;
+  shortLabel: string;
+}> = [
+  { value: 'Mum', shortLabel: 'Mum' },
+  { value: 'Dad', shortLabel: 'Dad' },
+  { value: 'Parent (Unspecified Gender)', shortLabel: 'Parent' },
+  { value: 'Grandparent', shortLabel: 'Grandparent' },
+  { value: 'Adult Self-Consumer', shortLabel: 'Adult Self-Consumer' },
 ];
 
 export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
@@ -99,6 +120,9 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
   const [editingQuoteValue, setEditingQuoteValue] = useState('');
   const [showNullFields, setShowNullFields] = useState(false);
   const [isScanningSignals, setIsScanningSignals] = useState(false);
+  const [scanGapsNotice, setScanGapsNotice] = useState<string | null>(null);
+  const [isParticipantPopoverOpen, setIsParticipantPopoverOpen] = useState(false);
+  const [householdDraft, setHouseholdDraft] = useState('');
 
   // Click-to-code floating selection popover (for uncoded text)
   const [selectionPopover, setSelectionPopover] = useState<{
@@ -199,59 +223,172 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
     );
   }, [activeRecord]);
 
-  // Populated vs Null parameters
+  // Populated vs Null parameters (every extracted occurrence stays as its own ungrouped row)
   const { populatedParams, nullParams } = useMemo(() => {
     const populated: { param: (typeof ADKOTM_PARAMETER_CATALOG)[number]; item: ADKOTMFieldItem }[] = [];
-    const nulls: { param: (typeof ADKOTM_PARAMETER_CATALOG)[number]; item: ADKOTMFieldItem }[] = [];
+    const populatedBaseKeys = new Set<string>();
 
+    for (const [fieldKey, item] of Object.entries(activeFieldStates)) {
+      if (!item || !item.code || item.status === 'REJECTED') continue;
+      const baseParam = getParamDefForKey(fieldKey);
+      if (!baseParam) continue;
+      populatedBaseKeys.add(getBaseParamKey(fieldKey));
+      populated.push({
+        param: fieldKey === baseParam.key ? baseParam : { ...baseParam, key: fieldKey },
+        item,
+      });
+    }
+
+    const nulls: { param: (typeof ADKOTM_PARAMETER_CATALOG)[number]; item: ADKOTMFieldItem }[] = [];
     for (const param of ADKOTM_PARAMETER_CATALOG) {
-      const item = activeFieldStates[param.key] || {
-        code: null,
-        evidence_quote: null,
-        confidence: 'NULL' as const,
-        status: 'STAGED' as const,
-      };
-      if (item.code && item.status !== 'REJECTED') {
-        populated.push({ param, item });
-      } else {
-        nulls.push({ param, item });
+      if (!populatedBaseKeys.has(param.key)) {
+        nulls.push({
+          param,
+          item: activeFieldStates[param.key] || {
+            code: null,
+            evidence_quote: null,
+            confidence: 'NULL' as const,
+            status: 'STAGED' as const,
+          },
+        });
       }
     }
 
-    // Put REVIEW_NEEDED items near the top for faster triage, then standard ADKOTM order
+    // Put REVIEW_NEEDED items near the top, then top-to-bottom transcript offset / line order
     populated.sort((a, b) => {
       const aNeeds = a.item.confidence === 'REVIEW_NEEDED' && a.item.status === 'STAGED' ? 0 : 1;
       const bNeeds = b.item.confidence === 'REVIEW_NEEDED' && b.item.status === 'STAGED' ? 0 : 1;
-      return aNeeds - bNeeds;
+      if (aNeeds !== bNeeds) return aNeeds - bNeeds;
+      const aStart = typeof a.item.start === 'number' ? a.item.start : Number.MAX_SAFE_INTEGER;
+      const bStart = typeof b.item.start === 'number' ? b.item.start : Number.MAX_SAFE_INTEGER;
+      if (aStart !== bStart) return aStart - bStart;
+      return (a.item.line ?? Number.MAX_SAFE_INTEGER) - (b.item.line ?? Number.MAX_SAFE_INTEGER);
     });
 
     return { populatedParams: populated, nullParams: nulls };
   }, [activeFieldStates]);
 
-  // Missed signals (computed live if not yet stored or filtered against dismissed/already-coded)
+  // Missed signals stored on record (Scan Gaps appends directly as Copilot Draft items)
   const activeMissedSignals = useMemo<MissedSignalSuggestion[]>(() => {
     if (!activeRecord?.adkotmDecode || !activeTranscript) return [];
     const dismissed = activeRecord.adkotmDecode.dismissedSignalIds || [];
-    const stored = activeRecord.adkotmDecode.missedSignals;
-    const liveDeterministic = scanMissedSignals(activeTranscript, activeFieldStates, dismissed);
-
-    if (!stored || stored.length === 0) return liveDeterministic;
-
-    const merged = [...liveDeterministic];
-    for (const s of stored) {
-      if (dismissed.includes(s.id)) continue;
+    const stored = activeRecord.adkotmDecode.missedSignals || [];
+    return stored.filter((s) => {
+      if (dismissed.includes(s.id)) return false;
       const existing = activeFieldStates[s.suggestedFieldKey];
-      if (existing && existing.status !== 'REJECTED' && existing.code) continue;
-      if (!merged.some((m) => m.id === s.id)) {
-        merged.push(s);
-      }
-    }
-    return merged;
+      return !(existing && existing.status !== 'REJECTED' && existing.code);
+    });
   }, [activeRecord, activeTranscript, activeFieldStates]);
 
   const transcriptSegments = useMemo(
-    () => buildTranscriptHighlightSegments(activeTranscript, activeFieldStates),
-    [activeTranscript, activeFieldStates]
+    () =>
+      buildTranscriptHighlightSegments(
+        activeTranscript,
+        activeFieldStates,
+        activeRecord?.adkotmDecode?.extractedSpans
+      ),
+    [activeTranscript, activeFieldStates, activeRecord?.adkotmDecode?.extractedSpans]
+  );
+
+  // Resolve active interview's Participant Profile (backward-compatible with pre-existing verified records)
+  const activeParticipantProfile = useMemo<{
+    role: ParticipantRoleValue | null;
+    roleLabel: string;
+    householdContext: string | null;
+    confidence: ParticipantProfile['detectionConfidence'] | null;
+  }>(() => {
+    const dec = activeRecord?.adkotmDecode;
+    if (!dec) {
+      return { role: null, roleLabel: 'Unidentified', householdContext: null, confidence: null };
+    }
+    if (dec.participantProfile?.participantRole) {
+      return {
+        role: dec.participantProfile.participantRole,
+        roleLabel: formatParticipantRoleBadgeLabel(dec.participantProfile.participantRole),
+        householdContext:
+          dec.participantProfile.householdContext ||
+          dec.demographic?.childProfile ||
+          dec.demographic?.householdComposition ||
+          null,
+        confidence: dec.participantProfile.detectionConfidence,
+      };
+    }
+
+    const rawFr = dec.postAnalysisCodes?.FR || dec.demographic?.familyRole || '';
+    const cleanFr = rawFr && !isChildDescriptorNotParticipantRole(rawFr) ? rawFr.trim() : '';
+    let fallbackRole: ParticipantRoleValue | null = null;
+    if (/^(mum|mummy|mom|mother|mama)/i.test(cleanFr)) fallbackRole = 'Mum';
+    else if (/^(dad|daddy|father|papa)/i.test(cleanFr)) fallbackRole = 'Dad';
+    else if (/^(grandparent|grandma|grandpa|elderly|senior)/i.test(cleanFr)) fallbackRole = 'Grandparent';
+    else if (/^guardian/i.test(cleanFr)) fallbackRole = 'Guardian';
+    else if (/^(adult|self)/i.test(cleanFr)) fallbackRole = 'Adult Self-Consumer';
+    else if (/^parent/i.test(cleanFr)) fallbackRole = 'Parent (Unspecified Gender)';
+
+    return {
+      role: fallbackRole,
+      roleLabel: fallbackRole ? formatParticipantRoleBadgeLabel(fallbackRole) : cleanFr || 'Unidentified',
+      householdContext:
+        dec.demographic?.childProfile || dec.demographic?.householdComposition || null,
+      confidence: fallbackRole || cleanFr ? 'Explicit' : null,
+    };
+  }, [activeRecord]);
+
+  const handleSaveParticipantProfile = useCallback(
+    (nextRole: ParticipantRoleValue, nextHouseholdRaw?: string) => {
+      if (!activeRecord) return;
+      const nextHousehold =
+        (nextHouseholdRaw !== undefined ? nextHouseholdRaw : activeParticipantProfile.householdContext || '')
+          .trim() || null;
+
+      const nextProfile: ParticipantProfile = {
+        participantRole: nextRole,
+        householdContext: nextHousehold,
+        detectionConfidence: 'Manual',
+      };
+
+      const normalizedFr = normalizeParticipantRoleToFR(nextRole) || 'Parent';
+      const nextFieldStates: Record<string, ADKOTMFieldItem> = {
+        ...activeFieldStates,
+        familyRole: {
+          ...(activeFieldStates.familyRole || {
+            evidence_quote: null,
+            confidence: 'HIGH' as const,
+            status: 'ACCEPTED' as const,
+          }),
+          code: normalizedFr,
+          confidence: 'HIGH',
+          status: activeFieldStates.familyRole?.status === 'ACCEPTED' ? 'ACCEPTED' : 'MANUAL',
+          source: activeFieldStates.familyRole?.evidence_quote
+            ? activeFieldStates.familyRole.source
+            : 'manual',
+        },
+      };
+
+      const synced = syncFlatDecodeFromFieldStates(nextFieldStates, {
+        ...activeRecord.adkotmDecode,
+        participantProfile: nextProfile,
+      });
+
+      onUpdateRecord({
+        ...activeRecord,
+        decodeStatus: 'decoded',
+        adkotmDecode: {
+          ...synced,
+          participantProfile: nextProfile,
+          demographic: {
+            ...synced.demographic,
+            familyRole: normalizedFr,
+            householdComposition: nextHousehold || synced.demographic.householdComposition,
+          },
+          postAnalysisCodes: {
+            ...synced.postAnalysisCodes,
+            FR: normalizedFr,
+          },
+        },
+      });
+      setIsParticipantPopoverOpen(false);
+    },
+    [activeRecord, activeFieldStates, activeParticipantProfile.householdContext, onUpdateRecord]
   );
 
   const renderedTranscriptSegments = useMemo<CroppingTranscriptSegment[]>(() => {
@@ -261,7 +398,8 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
         activeFieldStates,
         directEdgeDrag.fieldKey,
         directEdgeDrag.start,
-        directEdgeDrag.end
+        directEdgeDrag.end,
+        activeRecord?.adkotmDecode?.extractedSpans
       );
     }
     if (
@@ -274,11 +412,19 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
         activeFieldStates,
         highlightPopover.activeFieldKey,
         highlightPopover.cropStart,
-        highlightPopover.cropEnd
+        highlightPopover.cropEnd,
+        activeRecord?.adkotmDecode?.extractedSpans
       );
     }
     return transcriptSegments;
-  }, [directEdgeDrag, highlightPopover, activeTranscript, activeFieldStates, transcriptSegments]);
+  }, [
+    directEdgeDrag,
+    highlightPopover,
+    activeTranscript,
+    activeFieldStates,
+    activeRecord?.adkotmDecode?.extractedSpans,
+    transcriptSegments,
+  ]);
 
   // Reset ephemeral UI states when switching record
   useEffect(() => {
@@ -287,11 +433,13 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
     setEditingQuoteValue('');
     setHoveredFieldKey(null);
     setSelectionPopover(null);
+    setIsParticipantPopoverOpen(false);
     setHighlightPopover(null);
     setDraggingEdge(null);
     setDirectEdgeDrag(null);
     setHoveredEdgeZone(null);
     setShowNullFields(false);
+    setScanGapsNotice(null);
     setFocusedFieldKey(populatedParams[0]?.param.key || null);
   }, [activeRecord?.id]);
 
@@ -513,26 +661,103 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
   const handleScanMissedSignals = async () => {
     if (!activeRecord || !activeTranscript) return;
     setIsScanningSignals(true);
+    setScanGapsNotice(null);
     try {
-      const res = await safePostJson<{ success: boolean; missedSignals: MissedSignalSuggestion[] }>(
+      const res = await safePostJson<{
+        success: boolean;
+        respondentCount?: number;
+        addedDrafts?: Array<{
+          baseFieldKey: string;
+          dimension: ADKOTMDimensionKey;
+          label: string;
+          quote: string;
+          start: number;
+          end: number;
+          respondentIndex?: number;
+          participant_id?: string;
+          reason: string;
+        }>;
+        missedSignals?: MissedSignalSuggestion[];
+      }>(
         '/api/copilot/missed-signals',
         {
           transcript: activeTranscript,
           fieldStates: activeFieldStates,
           dismissedIds: activeRecord.adkotmDecode?.dismissedSignalIds || [],
-        }
+        },
+        { timeoutMs: 18_000 }
       );
-      if (res.success && Array.isArray(res.missedSignals) && activeRecord.adkotmDecode) {
-        onUpdateRecord({
-          ...activeRecord,
-          adkotmDecode: {
-            ...activeRecord.adkotmDecode,
-            missedSignals: res.missedSignals,
-          },
-        });
+
+      const drafts = Array.isArray(res?.addedDrafts) ? res.addedDrafts : [];
+      const respondentCount =
+        typeof res?.respondentCount === 'number' && Number.isFinite(res.respondentCount)
+          ? Math.max(1, Math.round(res.respondentCount))
+          : 1;
+
+      if (res.success && drafts.length > 0) {
+        const nextStates: Record<string, ADKOTMFieldItem> = { ...activeFieldStates };
+        let firstAddedKey: string | null = null;
+
+        for (const draft of drafts) {
+          const baseKey = getBaseParamKey(draft.baseFieldKey);
+          if (!ADKOTM_PARAM_MAP.has(baseKey)) continue;
+
+          // Use base key if currently empty/null; otherwise append cleanly as a new Copilot Draft item
+          let targetKey = baseKey;
+          if (nextStates[baseKey]?.code && nextStates[baseKey]?.status !== 'REJECTED') {
+            let idx = 2;
+            while (
+              nextStates[`${baseKey}__${idx}`]?.code &&
+              nextStates[`${baseKey}__${idx}`]?.status !== 'REJECTED'
+            ) {
+              idx++;
+            }
+            targetKey = `${baseKey}__${idx}`;
+          }
+
+          const cleanLabel = String(draft.label || '')
+            .replace(/^\[Respondent\s*#?\d+\]\s*/i, '')
+            .trim();
+          if (!cleanLabel) continue;
+
+          nextStates[targetKey] = {
+            code: cleanLabel,
+            evidence_quote: draft.quote,
+            confidence: 'HIGH',
+            status: 'STAGED',
+            reasoning: draft.reason || 'Detected by Scan Gaps',
+            source: 'transcript',
+            start: draft.start,
+            end: draft.end,
+            ...(draft.participant_id ? { participant_id: draft.participant_id } : {}),
+          };
+          if (!firstAddedKey) firstAddedKey = targetKey;
+        }
+
+        commitFieldStates(nextStates);
+        if (firstAddedKey) {
+          setFocusedFieldKey(firstAddedKey);
+          scrollFocusedParamIntoView(firstAddedKey);
+        }
+        if (respondentCount > 1) {
+          setScanGapsNotice(
+            `Multi-interview transcript detected (${respondentCount} respondents) — added ${drafts.length} missed ADKOTM ${drafts.length === 1 ? 'insight' : 'insights'}.`
+          );
+        } else {
+          setScanGapsNotice(
+            `Added ${drafts.length} missed ${drafts.length === 1 ? 'insight' : 'insights'}.`
+          );
+        }
+      } else if (respondentCount > 1) {
+        setScanGapsNotice(
+          `Multi-interview transcript detected (${respondentCount} respondents) — no additional unhighlighted insights found.`
+        );
+      } else {
+        setScanGapsNotice('Scan Gaps found no additional uncoded respondent signals.');
       }
-    } catch (err) {
-      console.warn('Missed signal scan failed, using local scanner:', err);
+    } catch (err: any) {
+      console.warn('[Scan Gaps] Failed:', err);
+      setScanGapsNotice(err?.message || 'Scan Gaps could not complete. Please retry.');
     } finally {
       setIsScanningSignals(false);
     }
@@ -1046,7 +1271,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
       setDirectEdgeDrag({
         fieldKey: targetFieldKey,
         dimension: seg.dimension,
-        label: seg.label || ADKOTM_PARAM_MAP.get(targetFieldKey)?.label || targetFieldKey,
+        label: seg.label || getParamDefForKey(targetFieldKey)?.label || targetFieldKey,
         edge,
         start,
         end,
@@ -1258,15 +1483,28 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
   const handleCommitPopoverCode = () => {
     if (!selectionPopover || !activeRecord) return;
     const codeText = selectionPopover.manualCode.trim() || selectionPopover.quote.slice(0, 60);
-    const fieldKey = selectionPopover.chosenFieldKey;
+    const baseFieldKey = getBaseParamKey(selectionPopover.chosenFieldKey);
 
     const baseStates = activeRecord.adkotmDecode
       ? activeFieldStates
       : ensureFieldStates(undefined, 'MANUAL');
 
+    // Allocate a standalone ungrouped key instead of overwriting an existing occurrence
+    let targetFieldKey = baseFieldKey;
+    if (baseStates[baseFieldKey]?.code && baseStates[baseFieldKey]?.status !== 'REJECTED') {
+      let suffix = 2;
+      while (
+        baseStates[`${baseFieldKey}__${suffix}`]?.code &&
+        baseStates[`${baseFieldKey}__${suffix}`]?.status !== 'REJECTED'
+      ) {
+        suffix++;
+      }
+      targetFieldKey = `${baseFieldKey}__${suffix}`;
+    }
+
     const nextStates: Record<string, ADKOTMFieldItem> = {
       ...baseStates,
-      [fieldKey]: {
+      [targetFieldKey]: {
         code: codeText,
         evidence_quote: selectionPopover.quote,
         confidence: 'HIGH',
@@ -1278,8 +1516,8 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
 
     commitFieldStates(nextStates);
     setSelectionPopover(null);
-    setFocusedFieldKey(fieldKey);
-    scrollFocusedParamIntoView(fieldKey);
+    setFocusedFieldKey(targetFieldKey);
+    scrollFocusedParamIntoView(targetFieldKey);
     window.getSelection()?.removeAllRanges();
   };
 
@@ -1542,7 +1780,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
 
       {/* Split-Screen 2-Pane Workspace (50% Center Transcript / 50% Right Coding Sheet) */}
       {activeRecord && (
-        <div className="flex-1 min-w-0 grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="flex-1 min-w-0 grid grid-cols-1 xl:grid-cols-2 gap-4">
           {/* 2. Center Column (50%): Interactive Cleaned Transcript */}
           <div className="flex flex-col gap-2 min-w-0">
             {/* Desktop alignment spacer matching left/right outer toolbars */}
@@ -1551,17 +1789,122 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
               aria-label="Cleaned transcript inspector"
               className="bg-[#FDFCF8] rounded-3xl shadow-sm flex flex-col overflow-hidden h-[580px] lg:h-[calc(100vh-230px)] lg:min-h-[540px] lg:max-h-[700px]"
             >
-            <div className="px-4 py-3 border-b border-[#D5DDD8] bg-[#F2F5F3] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-              <div className="min-w-0">
-                <h3 className="font-heading text-lg font-medium text-[#1C1B1F] truncate">
-                  {stripRecordingExtension(activeRecord.fileName)}
-                </h3>
-                <p className="text-sm text-[#444846] mt-0.5">
-                  Highlight text to tag, or click any highlight to crop or edit
-                </p>
+            <div className="px-4 py-3 border-b border-[#D5DDD8] bg-[#F2F5F3] flex flex-col gap-2.5 w-full shrink-0">
+              {/* Row 1: Full Interview Title */}
+              <h3 className="w-full font-heading text-lg font-semibold leading-snug text-[#1C1B1F] dark:text-[#F8FAFC] truncate">
+                {stripRecordingExtension(activeRecord.fileName)}
+              </h3>
+
+              {/* Row 2: Compact Glassmorphic Participant Profile Pill + Click-to-Edit Popover */}
+              <div className="relative self-start max-w-full">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHouseholdDraft(activeParticipantProfile.householdContext || '');
+                    setIsParticipantPopoverOpen((open) => !open);
+                  }}
+                  title="Click to confirm or adjust participant role and household context"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border-0 bg-white/85 dark:bg-[#1A201D]/90 backdrop-blur-sm text-[#1E293B] dark:text-[#F1F5F9] shadow-[0_1px_4px_rgba(30,36,33,0.08)] hover:bg-[#EAF1FA] dark:hover:bg-[#528BCA]/20! transition-colors cursor-pointer max-w-full"
+                >
+                  <UserCheck className="w-3.5 h-3.5 text-[#528BCA] dark:text-[#22d3ee]! shrink-0" />
+                  <span className="truncate">
+                    <span className="text-[#64748B] dark:text-[#94A3B8] font-medium">Participant:</span>{' '}
+                    <span className="text-[#1B2420] dark:text-[#F8FAFC]">{activeParticipantProfile.roleLabel}</span>
+                    {activeParticipantProfile.householdContext && (
+                      <>
+                        <span className="mx-1.5 text-[#94A3B8]">·</span>
+                        <span className="text-[#64748B] dark:text-[#94A3B8] font-medium">Household:</span>{' '}
+                        <span className="text-[#1B2420] dark:text-[#F8FAFC]">
+                          {activeParticipantProfile.householdContext}
+                        </span>
+                      </>
+                    )}
+                  </span>
+                  <Edit3 className="w-3 h-3 text-[#64748B] dark:text-[#94A3B8] shrink-0 ml-0.5" />
+                </button>
+
+                {isParticipantPopoverOpen && (
+                  <div
+                    className="absolute left-0 top-full mt-2 z-40 w-80 max-w-[calc(100vw-2rem)] p-3.5 rounded-2xl bg-[#FDFCF8] dark:bg-[#161B19] border border-[#D4DFD9] dark:border-white/[0.1] shadow-xl space-y-3"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-heading text-xs font-semibold text-[#1E293B] dark:text-[#F8FAFC]">
+                        Confirm Participant Profile
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsParticipantPopoverOpen(false)}
+                        className="p-1 rounded-full text-[#64748B] hover:bg-[#E7ECE9] dark:hover:bg-white/[0.08] cursor-pointer"
+                        aria-label="Close participant profile popover"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#64748B] dark:text-[#94A3B8]">
+                        Participant Role (FR)
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {PARTICIPANT_ROLE_OPTIONS.map((opt) => {
+                          const isCurrent = activeParticipantProfile.role === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => handleSaveParticipantProfile(opt.value, householdDraft)}
+                              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                                isCurrent
+                                  ? 'bg-[#528BCA] text-white'
+                                  : 'bg-[#F2F5F3] dark:bg-[#222926] text-[#1E293B] dark:text-[#E2E8F0] hover:bg-[#EAF1FA] dark:hover:bg-[#528BCA]/20!'
+                              }`}
+                            >
+                              {opt.shortLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 pt-2 border-t border-[#E6ECE9] dark:border-white/[0.08]">
+                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-[#64748B] dark:text-[#94A3B8]">
+                        Household / Child Context
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={householdDraft}
+                          onChange={(e) => setHouseholdDraft(e.target.value)}
+                          placeholder="e.g. 1 grown-up son, 5yo girl"
+                          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border border-[#D4DFD9] dark:border-white/[0.1] bg-white dark:bg-[#111614] text-xs text-[#1B2420] dark:text-[#F8FAFC] focus:outline-none focus:border-[#528BCA]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSaveParticipantProfile(
+                              activeParticipantProfile.role || 'Parent (Unspecified Gender)',
+                              householdDraft
+                            )
+                          }
+                          className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#528BCA] hover:bg-[#3F78B5] text-white cursor-pointer shrink-0"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {(['O', 'A', 'K', 'D', 'T'] as ADKOTMDimensionKey[]).map((dim) => {
+
+              {/* Row 3: Full-Width Instruction Subtitle */}
+              <p className="w-full text-xs text-slate-500 dark:text-[#94A3B8] leading-normal">
+                Highlight text to tag, or click any highlight to crop or edit
+              </p>
+
+              {/* Row 4: ADKOTM Legend Pills */}
+              <div className="flex flex-wrap items-center gap-1.5 w-full pt-1">
+                {(['O', 'A', 'K', 'D', 'T', 'M'] as ADKOTMDimensionKey[]).map((dim) => {
                   const style = ADKOTM_DIMENSION_STYLES[dim];
                   return (
                     <span
@@ -1658,26 +2001,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                     );
                   }
 
-                  const DIM_ACCENT_HEX: Record<ADKOTMDimensionKey, string> = {
-                    A: '#4FA896',
-                    O: '#E5B822',
-                    K: '#528BCA',
-                    D: '#7C8CE0',
-                    T: '#D97A75',
-                    M: '#E39A94',
-                  };
-                  const edgeBarColorClass =
-                    seg.dimension === 'A'
-                      ? 'bg-[#4FA896]'
-                      : seg.dimension === 'O'
-                      ? 'bg-[#E5B822]'
-                      : seg.dimension === 'K'
-                      ? 'bg-[#528BCA]'
-                      : seg.dimension === 'D'
-                      ? 'bg-[#7C8CE0]'
-                      : seg.dimension === 'T'
-                      ? 'bg-[#D97A75]'
-                      : 'bg-[#E39A94]';
+                  const edgeBarColorClass = ADKOTM_COLORS[seg.dimension].dotClass;
 
                   const segDimensions: ADKOTMDimensionKey[] =
                     seg.dimensions && seg.dimensions.length > 0 ? seg.dimensions : [seg.dimension];
@@ -1686,7 +2010,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                   const stackedBottomShadows = isMultiCategoryOverlap
                     ? segDimensions
                         .slice(0, 3)
-                        .map((dim, layerIdx) => `inset 0 -${(layerIdx + 1) * 2}px 0 0 ${DIM_ACCENT_HEX[dim]}`)
+                        .map((dim, layerIdx) => `inset 0 -${(layerIdx + 1) * 2}px 0 0 ${ADKOTM_COLORS[dim].hexLight}`)
                         .join(', ')
                     : undefined;
                   const overlapStyle: React.CSSProperties | undefined = stackedBottomShadows
@@ -1804,7 +2128,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
               {/* Floating Highlight Inspect / Crop / Edit Quote Popover */}
               {highlightPopover && (() => {
                 const activeKey = highlightPopover.activeFieldKey;
-                const activeParam = ADKOTM_PARAM_MAP.get(activeKey);
+                const activeParam = getParamDefForKey(activeKey);
                 const activeItem = activeFieldStates[activeKey];
                 const activeDimStyle = ADKOTM_DIMENSION_STYLES[activeParam?.dimension || 'O'];
                 const candidateSpanText =
@@ -1830,7 +2154,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                       {highlightPopover.fieldKeys.length > 1 ? (
                         <div className="flex items-center gap-1 flex-wrap min-w-0">
                           {highlightPopover.fieldKeys.map((fk) => {
-                            const p = ADKOTM_PARAM_MAP.get(fk);
+                            const p = getParamDefForKey(fk);
                             const ds = ADKOTM_DIMENSION_STYLES[p?.dimension || 'O'];
                             const isSelectedTab = fk === activeKey;
                             return (
@@ -1866,7 +2190,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                           title="Click to change ADKOTM category"
                           className="flex items-center gap-1.5 min-w-0 rounded-full pr-2 py-0.5 hover:bg-[#DCE8F7]/60 transition-colors cursor-pointer"
                         >
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border shrink-0 ${activeDimStyle.badgeClass}`}>
+                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 ${activeDimStyle.badgeClass}`}>
                             {activeParam?.dimension || 'O'}
                           </span>
                           <span className="font-heading text-base font-medium text-[#1C1B1F] truncate">
@@ -2407,18 +2731,32 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                     {isScanningSignals ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
-                      <AssistantIcon className="w-3.5 h-3.5 text-[#528BCA]" />
+                      <AssistantIcon className="w-3.5 h-3.5 text-[#528BCA] dark:text-[#22d3ee]!" />
                     )}
                     Scan Gaps
                   </button>
                 </div>
               </div>
 
+              {scanGapsNotice && (
+                <div className="px-4 py-2 bg-[#F2F7FC] dark:bg-[#22d3ee]/10 border-b border-[#EAE6DF] dark:border-white/[0.08] flex items-center justify-between gap-2 text-[13px] font-medium text-[#234B78] dark:text-[#bae6fd]">
+                  <span>{scanGapsNotice}</span>
+                  <button
+                    type="button"
+                    onClick={() => setScanGapsNotice(null)}
+                    aria-label="Dismiss Scan Gaps notice"
+                    className="border-0 p-0.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
             {/* Coding Sheet Body */}
             <div ref={codingSheetRef} className="flex-1 overflow-y-auto p-4 space-y-3">
               {!activeRecord.adkotmDecode ? (
                 <div className="py-16 px-4 text-center space-y-4">
-                  <AssistantIcon className="w-8 h-8 text-[#D97A75] mx-auto opacity-90" />
+                  <AssistantIcon className="w-8 h-8 text-[#528BCA] dark:text-[#22d3ee]! mx-auto opacity-90" />
                   <div>
                     <h4 className="text-xl font-bold text-[#292524]">
                       Ready for Copilot Draft
@@ -2480,28 +2818,28 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                             setFocusedFieldKey(param.key);
                             scrollTranscriptSpanIntoView(param.key);
                           }}
-                          className={`rounded-2xl border-0 p-4 shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] transition-all duration-200 cursor-pointer ${
+                          className={`rounded-2xl border-0 p-4 shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:bg-white/[0.04]! dark:backdrop-blur-xl dark:border dark:border-white/[0.08] dark:shadow-[0_8px_24px_rgba(0,0,0,0.32)] transition-all duration-200 cursor-pointer ${
                             isFocused
-                              ? 'ring-2 ring-[#528BCA]/45'
+                              ? 'ring-2 ring-[#528BCA]/50'
                               : ''
                           } ${
                             isReviewNeeded
-                              ? 'bg-[#FEFBEB]/80'
+                              ? 'bg-[#FEFBEB]/80 dark:border-[#facc15]/30'
                               : isAccepted
-                              ? 'bg-[#F2FBF8]/80'
-                              : 'bg-[#F2F5F3] dark:bg-[#222926]'
+                              ? 'bg-[#F2FBF8]/80 dark:border-[#4ade80]/20'
+                              : 'bg-[#F2F5F3]'
                           } ${
                             isFocused
                               ? ''
                               : isLinkedOverlapCard
                               ? 'ring-2 ring-[#528BCA]/35 bg-[#F2F7FC]/45'
-                              : 'hover:border-[#528BCA]/45 hover:shadow-2xs'
+                              : 'hover:shadow-2xs'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5 min-w-0">
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[13px] font-bold border shrink-0 ${dimStyle.badgeClass}`}
+                                className={`px-2.5 py-0.5 rounded-full text-[13px] font-bold shrink-0 ${dimStyle.badgeClass}`}
                               >
                                 {param.dimension}
                               </span>
@@ -2629,10 +2967,10 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                                 title="Click to edit normalized code and evidence quote"
                                 className="w-full text-left group flex items-center justify-between gap-2 rounded-full px-2 py-1 -mx-2 hover:bg-white/80 cursor-text"
                               >
-                                <span className="text-base font-semibold text-[#292524] break-words leading-relaxed">
-                                  {item.code}
+                                <span className="text-base font-semibold text-[#292524] dark:text-[#F8FAFC] break-words leading-relaxed">
+                                  {String(item.code || '').replace(/^\[Respondent\s*#?\d+\]\s*/i, '').trim()}
                                 </span>
-                                <Edit3 className="w-4 h-4 text-[#78716C] group-hover:text-[#528BCA] shrink-0" />
+                                <Edit3 className="w-4 h-4 text-[#78716C] dark:text-[#94A3B8] group-hover:text-[#528BCA] shrink-0" />
                               </button>
                             )}
                           </div>
@@ -2640,14 +2978,14 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                           {/* Full verbatim evidence_quote preview (no mid-thought ... truncation) */}
                           {!isEditingThis && item.evidence_quote && (
                             <div className="mt-1.5 flex items-start justify-between gap-2">
-                              <p className="text-[15px] text-[#57534E] italic break-words leading-relaxed">
+                              <p className="text-[15px] text-[#57534E] dark:text-[#94A3B8] italic break-words leading-relaxed">
                                 "{item.evidence_quote}"
                               </p>
                               {activeTranscript &&
                                 item.source !== 'filename_metadata' &&
                                 item.source !== 'session_metadata' &&
                                 !verifyEvidenceQuote(activeTranscript, item.evidence_quote) && (
-                                  <span className="text-[13px] text-[#78716C] whitespace-nowrap shrink-0">
+                                  <span className="text-[13px] text-[#78716C] dark:text-[#64748B] whitespace-nowrap shrink-0">
                                     Custom quote
                                   </span>
                                 )}
@@ -2663,10 +3001,10 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                                 handleAcceptField(param.key);
                               }}
                               aria-label={`Accept ${param.label}`}
-                              className={`border-0 inline-flex items-center justify-center gap-1 py-1.5 px-3 rounded-full text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
+                              className={`border-0 inline-flex items-center justify-center gap-1 py-1.5 px-3 rounded-full text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-none ${
                                 isAccepted
-                                  ? 'border-0 bg-[#96D6C7] text-[#1E4D42] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
-                                  : 'border-0 bg-white hover:bg-[#F2FBF8] text-[#1E4D42] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                                  ? 'bg-[#96D6C7] text-[#1E4D42] dark:bg-[#4ade80]/15! dark:text-[#4ade80]! dark:border dark:border-[#4ade80]/30'
+                                  : 'bg-white hover:bg-[#F2FBF8] text-[#1E4D42] dark:bg-white/[0.05]! dark:hover:bg-[#4ade80]/15! dark:text-[#94A3B8]! dark:hover:text-[#4ade80]! dark:border dark:border-white/[0.08]'
                               }`}
                             >
                               <Check className="w-3.5 h-3.5" />
@@ -2679,7 +3017,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                                 handleRejectField(param.key);
                               }}
                               aria-label={`Reject ${param.label}`}
-                              className="border-0 inline-flex items-center justify-center gap-1 py-1.5 px-3 rounded-full text-[13px] font-semibold bg-white hover:bg-[#FDF4F3] text-[#7A3A36] transition-colors cursor-pointer whitespace-nowrap shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]"
+                              className="border-0 inline-flex items-center justify-center gap-1 py-1.5 px-3 rounded-full text-[13px] font-semibold bg-white hover:bg-[#FDF4F3] text-[#7A3A36] dark:bg-[#ef4444]/15! dark:hover:bg-[#ef4444]/25! dark:text-[#ef4444]! dark:border dark:border-[#ef4444]/30 transition-colors cursor-pointer whitespace-nowrap shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-none"
                             >
                               <X className="w-3.5 h-3.5" />
                               Reject
@@ -2710,7 +3048,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <span
-                                  className={`px-2 py-0.5 rounded-full text-[13px] font-bold border shrink-0 ${dimStyle.badgeClass}`}
+                                  className={`px-2.5 py-0.5 rounded-full text-[13px] font-bold shrink-0 ${dimStyle.badgeClass}`}
                                 >
                                   {sig.suggestedDimension}
                                 </span>
@@ -2776,7 +3114,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                               >
                                 <div className="flex items-center gap-1.5 min-w-0">
                                   <span
-                                    className={`px-2 py-0.5 rounded-full text-[13px] font-bold border shrink-0 ${dimStyle.badgeClass}`}
+                                    className={`px-2.5 py-0.5 rounded-full text-[13px] font-bold shrink-0 ${dimStyle.badgeClass}`}
                                   >
                                     {param.dimension}
                                   </span>
@@ -2846,7 +3184,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                     </>
                   ) : (
                     <>
-                      <AssistantIcon className="w-3.5 h-3.5 text-[#D97A75]" />
+                      <AssistantIcon className="w-3.5 h-3.5 text-[#528BCA] dark:text-[#22d3ee]!" />
                       Re-run Copilot
                     </>
                   )}

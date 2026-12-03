@@ -17,9 +17,11 @@ import {
   ArrowRight,
   CheckCircle2,
   MessageSquare,
+  Copy,
 } from 'lucide-react';
 import { AssistantIcon } from '../AssistantIcon';
 import { SlidingPillTabs } from '../ui/SlidingPillTabs';
+import { CopilotMarkdown } from '../ui/CopilotMarkdown';
 import {
   InterviewRecord,
   CrossAnalysisFormula,
@@ -201,7 +203,18 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
 
   // ---------------- CHAT HANDLERS ----------------
   const [expandedSourceKey, setExpandedSourceKey] = useState<string | null>(null);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const ragChunks = useMemo(() => buildRagChunks(records), [records]);
+
+  const handleCopyReply = async (msgId: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMsgId(msgId);
+      window.setTimeout(() => setCopiedMsgId((prev) => (prev === msgId ? null : prev)), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend || inputMessage).trim();
@@ -224,15 +237,21 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
     setIsChatLoading(true);
 
     try {
-      // 1. Compute exact deterministic dataset snapshot (Human Verified separated from Drafts)
+      // 1. Compute exact deterministic full-study snapshot (Steps 1-4: Interviews, ADKOTM, Formulas & Role Empathy Maps)
       let storedFormulas: CrossAnalysisFormula[] = [];
+      let storedActiveFormulaId: string | null = null;
       try {
         const rawFormulas = window.localStorage.getItem('empathy_cross_analysis_formulas');
         if (rawFormulas) storedFormulas = JSON.parse(rawFormulas);
+        storedActiveFormulaId = window.localStorage.getItem('empathy_active_formula_id');
       } catch {
         // ignore storage errors
       }
-      const datasetSnapshot = buildStudyDatasetSnapshot(records, storedFormulas);
+      const datasetSnapshot = buildStudyDatasetSnapshot(
+        records,
+        storedFormulas,
+        storedActiveFormulaId
+      );
 
       // 2. Hybrid Client-Side RAG retrieval (text-embedding-004 cosine + BM25 fallback)
       const { items: retrieved, mode: ragMode } = await retrieveRelevantEvidence(
@@ -646,19 +665,19 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="fixed inset-y-0 right-0 z-50 w-full sm:w-[540px] lg:w-[620px] max-w-full bg-[#FDFCF8] shadow-studio rounded-l-3xl border-l border-[#D5DDD8] flex flex-col animate-in slide-in-from-right duration-200 overflow-hidden">
+      <div className="fixed inset-y-0 right-0 z-50 w-full sm:w-[440px] lg:w-[500px] max-w-full bg-[#FDFCF8] dark:bg-[#0a0a0c]! shadow-studio sm:rounded-l-3xl border-l border-[#D5DDD8] dark:border-white/[0.08]! flex flex-col animate-in slide-in-from-right duration-200 overflow-hidden">
         {/* Light Tonal MD3 Header */}
-        <div className="px-5 py-4 bg-[#F2F5F3] text-[#1C1B1F] flex items-center justify-between shrink-0 border-b border-[#E2E6E4]">
+        <div className="px-5 py-4 bg-[#F2F5F3] dark:bg-[#141917]! text-[#1C1B1F] dark:text-[#F8FAFC]! flex items-center justify-between shrink-0 border-b border-[#E2E6E4] dark:border-white/[0.08]!">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-[#DCE8F7] border border-[#528BCA]/35 flex items-center justify-center shrink-0 shadow-2xs">
+            <div className="w-10 h-10 rounded-2xl border-0 bg-[#DCE8F7] dark:bg-[#528BCA]/20! flex items-center justify-center shrink-0">
               <AssistantIcon className="w-5 h-5 text-[#528BCA]" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-heading font-bold text-base sm:text-lg leading-tight tracking-[-0.02em] text-[#1C1B1F] truncate">
+              <h3 className="font-heading font-bold text-base sm:text-lg leading-tight tracking-[-0.02em] text-[#1C1B1F] dark:text-[#F8FAFC]! truncate">
                 Empathy Study AI Copilot
               </h3>
-              <p className="text-xs text-[#4F5E57] truncate mt-0.5">
-                Gemini 3 Flash · Product &amp; Empathy RAG Analyst
+              <p className="text-xs text-[#4F5E57] dark:text-[#94A3B8]! truncate mt-0.5">
+                Gemini 3 Flash · Full-Study RAG Analyst (Steps 1–4)
               </p>
             </div>
           </div>
@@ -764,45 +783,72 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
         {/* ================= TAB 1: CHAT ================= */}
         {activeTab === 'chat' && (
           <>
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#FDFCF8]">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 bg-[#FDFCF8] dark:bg-[#0a0a0c]!">
               {messages.map((msg) => (
                 <div
                   key={msg.id}
-                  className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
+                  className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start w-full'}`}
                 >
-                  <div className="flex items-center gap-1.5 mb-1 px-1 text-xs text-[#4F5E57]">
-                    {msg.sender === 'user' ? (
-                      <>
-                        <span>You</span>
-                        <span>·</span>
-                        <span className="tabular-nums">{msg.timestamp}</span>
-                      </>
-                    ) : (
-                      <>
-                        <AssistantIcon className="w-3.5 h-3.5 text-[#4FA896]" />
-                        <span className="font-semibold text-[#1C1B1F]">Empathy Copilot</span>
-                        <span>·</span>
-                        <span className="tabular-nums">{msg.timestamp}</span>
-                      </>
+                  <div
+                    className={`flex items-center justify-between gap-2 mb-1.5 px-1 text-xs text-[#4F5E57] dark:text-[#94A3B8]! ${
+                      msg.sender === 'user' ? '' : 'w-full'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      {msg.sender === 'user' ? (
+                        <>
+                          <span>You</span>
+                          <span>·</span>
+                          <span className="tabular-nums">{msg.timestamp}</span>
+                        </>
+                      ) : (
+                        <>
+                          <AssistantIcon className="w-3.5 h-3.5 text-[#528BCA]" />
+                          <span className="font-semibold text-[#1C1B1F] dark:text-[#F8FAFC]!">
+                            Empathy Copilot
+                          </span>
+                          <span>·</span>
+                          <span className="tabular-nums">{msg.timestamp}</span>
+                        </>
+                      )}
+                    </div>
+
+                    {msg.sender === 'assistant' && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyReply(msg.id, msg.text)}
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border-0 bg-[#F2F5F3] hover:bg-[#EAF1FA] text-[#4F5E57] hover:text-[#234B78] dark:bg-white/[0.06]! dark:hover:bg-[#528BCA]/20! dark:text-[#CBD5E1]! dark:hover:text-[#93C5FD]! text-[11px] font-medium transition-colors cursor-pointer"
+                        title="Copy response"
+                      >
+                        {copiedMsgId === msg.id ? (
+                          <>
+                            <Check className="w-3 h-3 text-[#4FA896]" />
+                            <span className="text-[#2F7A6B] dark:text-[#6EE7B7]!">Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3 h-3" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
                     )}
                   </div>
 
                   <div
-                    className={`max-w-[92%] rounded-2xl p-4 shadow-2xs ${
+                    className={`rounded-2xl transition-colors ${
                       msg.sender === 'user'
-                        ? 'bg-[#528BCA] text-white rounded-br-xs text-[15px] leading-relaxed'
-                        : 'bg-[#FFFFFF] text-[#1C1B1F] border border-[#E2E6E4] rounded-bl-xs'
+                        ? 'max-w-[88%] px-4 py-3 bg-[#528BCA] text-white rounded-br-xs text-[14.5px] leading-relaxed shadow-[0_2px_10px_-2px_rgba(82,139,202,0.35)]'
+                        : 'w-full p-4 sm:p-5 bg-[#FFFFFF] dark:bg-white/[0.04]! text-[#1C1B1F] dark:text-[#F8FAFC]! border border-[#E2E6E4] dark:border-white/[0.08]! rounded-bl-xs shadow-[0_2px_10px_-2px_rgba(30,36,33,0.05)] dark:shadow-none!'
                     }`}
                   >
-                    <div
-                      className={`whitespace-pre-wrap leading-relaxed ${
-                        msg.sender === 'user'
-                          ? 'text-[15px]'
-                          : 'transcript-surface text-[15px] text-[#1C1B1F]'
-                      }`}
-                    >
-                      {msg.text}
-                    </div>
+                    {msg.sender === 'user' ? (
+                      <div className="whitespace-pre-wrap leading-relaxed text-[14.5px]">
+                        {msg.text}
+                      </div>
+                    ) : (
+                      <CopilotMarkdown content={msg.text} />
+                    )}
 
                     {/* Inline Horizontal / Stacked Bar Chart (Zero Pie or 3D Charts) */}
                     {msg.chartSpec && msg.chartSpec.data && msg.chartSpec.data.length > 0 && (() => {
@@ -1084,7 +1130,7 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
             </div>
 
             {/* Bottom Composer */}
-            <div className="p-3.5 bg-[#FDFCF8] border-t border-[#E2E6E4] flex items-center gap-2 shrink-0">
+            <div className="px-3.5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-[#FDFCF8] dark:bg-[#141917]! border-t border-[#E2E6E4] dark:border-white/[0.08]! flex items-center gap-2 shrink-0">
               <input
                 type="text"
                 value={inputMessage}
@@ -1093,7 +1139,7 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
                   if (e.key === 'Enter') handleSendMessage();
                 }}
                 placeholder="Ask AI to create a chart, map, or new analytics formula..."
-                className="flex-1 bg-[#FFFFFF] border border-[#D5DDD8] rounded-full px-4 py-2.5 text-sm text-[#1C1B1F] focus:outline-none focus:ring-2 focus:ring-[#528BCA]/25 focus:border-[#528BCA] transition-all placeholder:text-[#727975]"
+                className="flex-1 min-w-0 min-h-[44px] bg-[#FFFFFF] dark:bg-white/[0.06]! border border-[#D5DDD8] dark:border-white/[0.1]! rounded-full px-4 py-2.5 text-sm text-[#1C1B1F] dark:text-[#F8FAFC]! focus:outline-none focus:ring-2 focus:ring-[#528BCA]/25 focus:border-[#528BCA] transition-all placeholder:text-[#727975]"
                 disabled={isChatLoading}
               />
               <button
@@ -1101,7 +1147,7 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
                 onClick={() => handleSendMessage()}
                 disabled={!inputMessage.trim() || isChatLoading}
                 aria-label="Send message"
-                className="p-2.5 rounded-full bg-[#528BCA] hover:bg-[#3F78B5] disabled:opacity-40 text-white font-semibold transition-all shadow-2xs cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-[#528BCA] hover:bg-[#3F78B5] disabled:opacity-40 text-white font-semibold transition-all shadow-2xs cursor-pointer shrink-0"
               >
                 {isChatLoading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1475,7 +1521,7 @@ export const AiAnalysisAssistant: React.FC<AiAnalysisAssistantProps> = ({
 
             {activeGapSignals.length === 0 ? (
               <div className="border-0 bg-white dark:bg-[#1A201D] rounded-2xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] p-8 text-center space-y-2">
-                <div className="w-11 h-11 rounded-2xl bg-[#F2F7FC] border border-[#528BCA]/30 text-[#234B78] flex items-center justify-center mx-auto">
+                <div className="w-11 h-11 rounded-2xl border-0 bg-[#F2F7FC] dark:bg-[#22d3ee]/10 text-[#528BCA] dark:text-[#22d3ee] flex items-center justify-center mx-auto">
                   <Search className="w-5 h-5" />
                 </div>
                 <p className="font-heading text-lg font-bold text-[#292524]">

@@ -2,7 +2,6 @@
 @custom-variant dark (&:where(.dark, .dark *));
 @import "./styles/tokens.css";
 @import "./styles/typography.css";
-@import "./styles/grain.css";
 @import "./styles/tabs-folder.css";
 @import "./styles/highlights.css";
 @import "./styles/dark.css";

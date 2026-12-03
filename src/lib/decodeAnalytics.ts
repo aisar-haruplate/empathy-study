@@ -14,6 +14,11 @@ import {
 } from './taxonomyCategories';
 import { ADKOTM_FIELD_CATALOG } from './adkotmUtils';
 import { splitVenueLocations } from './designSystem';
+import {
+  isChildDescriptorNotParticipantRole,
+  normalizeParticipantRoleToFR,
+} from './adkotmCopilot';
+import { computeVerifiedStatementCountsByDimension } from './step4Sentiment';
 
 export type DecodeDimensionKey =
   | 'overview'
@@ -376,13 +381,20 @@ const makeCoverage = (statedCount: number, totalRecords: number): CoverageMetric
 // ============================================================================
 
 const normalizeFamilyRole = (decode?: ADKOTMDecode): string => {
-  const raw = toCleanString(decode?.demographic?.familyRole || decode?.postAnalysisCodes?.FR).toLowerCase();
-  if (!raw) return '';
+  const profileFr = normalizeParticipantRoleToFR(decode?.participantProfile?.participantRole);
+  if (profileFr) return profileFr;
+  const rawVal = toCleanString(decode?.postAnalysisCodes?.FR || decode?.demographic?.familyRole);
+  if (!rawVal || isChildDescriptorNotParticipantRole(rawVal)) return '';
+  const normalized = normalizeParticipantRoleToFR(rawVal);
+  if (normalized) return normalized;
+  const raw = rawVal.toLowerCase();
   if (raw.includes('mum') || raw.includes('mother') || raw.includes('mom')) return 'Mum';
   if (raw.includes('dad') || raw.includes('father')) return 'Dad';
-  if (raw.includes('elderly') || raw.includes('grand') || raw.includes('senior')) return 'Elderly';
-  if (raw.includes('caregiver') || raw.includes('guardian')) return 'Caregiver';
-  return raw.replace(/\b\w/g, (ch) => ch.toUpperCase());
+  if (raw.includes('parent')) return 'Parent';
+  if (raw.includes('elderly') || raw.includes('grand') || raw.includes('senior')) return 'Grandparent';
+  if (raw.includes('caregiver') || raw.includes('guardian')) return 'Guardian';
+  if (raw.includes('self')) return 'Adult Self-Consumer';
+  return rawVal.replace(/\b\w/g, (ch) => ch.toUpperCase());
 };
 
 const resolveAwarenessLevel = (decode?: ADKOTMDecode): 'Aware' | 'Not Aware' | null => {
@@ -738,14 +750,14 @@ const DIMENSION_META: Record<
     section: 'objects',
     label: 'Objects [O] • Products & Brands',
     shortLabel: 'O • Objects',
-    color: '#F7D147',
+    color: '#E5B822',
     fieldKeys: ['productsPurchased', 'brandPreferences', 'foodProducts', 'supplementProducts', 'actionsToSolve', 'productPreference'],
   },
   A: {
     section: 'activities',
     label: 'Activities [A] • Routines & Habits',
     shortLabel: 'A • Activities',
-    color: '#96D6C7',
+    color: '#4FA896',
     fieldKeys: ['dailyRoutine', 'shoppingBehaviour', 'foodConsumptionBehaviour', 'foodPreparation', 'eatingContext'],
   },
   K: {
@@ -759,7 +771,7 @@ const DIMENSION_META: Record<
     section: 'demographic',
     label: 'Demographics [D] • Roles & RL',
     shortLabel: 'D • Demographics',
-    color: '#7C8CE0',
+    color: '#7E8CE0',
     fieldKeys: ['familyRole', 'residentialLocation', 'householdComposition', 'age', 'gender', 'educationLevel'],
   },
   T: {
@@ -773,7 +785,7 @@ const DIMENSION_META: Record<
     section: 'metadata',
     label: 'Metadata [M] • Field Venues IL',
     shortLabel: 'M • Metadata',
-    color: '#F6BEBA',
+    color: '#7B8C84',
     fieldKeys: ['interviewLocation', 'interviewTime'],
   },
 };
@@ -2066,6 +2078,33 @@ export const computeTraceableDimensionDataset = (
         },
       })
     );
+
+    groups.push(
+      buildGroupFromExtractor({
+        id: 'd_child_profile',
+        title: 'Child Profile / Age Group',
+        subtitle: 'Dependent & child age/gender details kept strictly separate from participant Family Role [FR]',
+        dimension: 'D',
+        fieldKey: 'childProfile',
+        fieldLabel: 'Child Profile / Age Group',
+        chartKind: 'horizontal_bar',
+        records: decoded,
+        accentPalette: ['#9BA6F2', '#528BCA', '#4FA896', '#E5B822'],
+        customCategories,
+        extractTokens: (r) => {
+          const rawChild = toCleanString(
+            r.adkotmDecode?.demographic?.childProfile ||
+              r.adkotmDecode?.participantProfile?.householdContext
+          );
+          if (!rawChild) return [];
+          return rawChild
+            .split(/[,;]+/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .map((label) => ({ label, fieldKey: 'childProfile' }));
+        },
+      })
+    );
   } else if (dimension === 'T') {
     const timingGroup = buildGroupFromExtractor({
       id: 't_cadence',
@@ -2173,26 +2212,18 @@ export const computeTraceableDimensionDataset = (
 
 export const computeFolderTabSignalCounts = (
   records: InterviewRecord[],
-  customCategories: CustomTaxonomyCategory[] = []
+  _customCategories: CustomTaxonomyCategory[] = []
 ): Record<'overview' | ADKOTMDimensionKey, number> => {
-  const dims: ADKOTMDimensionKey[] = ['O', 'A', 'K', 'D', 'T', 'M'];
-  const counts: Record<'overview' | ADKOTMDimensionKey, number> = {
-    overview: 0,
-    O: 0,
-    A: 0,
-    K: 0,
-    D: 0,
-    T: 0,
-    M: 0,
+  const canonical = computeVerifiedStatementCountsByDimension(records);
+  return {
+    overview: canonical.total,
+    O: canonical.byDimension.O,
+    A: canonical.byDimension.A,
+    K: canonical.byDimension.K,
+    D: canonical.byDimension.D,
+    T: canonical.byDimension.T,
+    M: canonical.byDimension.M,
   };
-
-  dims.forEach((dim) => {
-    const ds = computeTraceableDimensionDataset(records, dim, customCategories);
-    counts[dim] = ds.totalSignals;
-    counts.overview += ds.totalSignals;
-  });
-
-  return counts;
 };
 
 // ============================================================================

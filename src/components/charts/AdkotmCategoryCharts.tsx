@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowRight, MapPin, Search, X } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { ArrowRight, ImageDown, MapPin, Search, X } from 'lucide-react';
 import type { ADKOTMDimensionKey, InterviewRecord } from '../../types';
 import { AdkotmAnalyticsEngine } from '../../domain/adkotm';
 import {
@@ -7,6 +7,9 @@ import {
   type TraceableBreakdownItem,
   type TraceableDimensionDataset,
 } from '../../lib/decodeAnalytics';
+import { ADKOTM_COLORS } from '../../lib/adkotmColors';
+import { ChartExportActions } from '../ui/ExportableChartCard';
+import type { StandardChartSpec } from '../../lib/sheetsChartExport';
 
 export interface CategoryChartBaseProps {
   dataset: TraceableDimensionDataset;
@@ -26,6 +29,7 @@ interface CardShellProps {
   title: string;
   subtitle: string;
   coverageText: string;
+  chartSpec?: StandardChartSpec | (() => StandardChartSpec);
   onSelectTab?: (dim: ADKOTMDimensionKey) => void;
   extraAction?: React.ReactNode;
   children: React.ReactNode;
@@ -34,29 +38,32 @@ interface CardShellProps {
 const CategoryCardShell: React.FC<CardShellProps> = ({
   dimension,
   badgeText,
-  badgeStyle,
   title,
   subtitle,
   coverageText,
+  chartSpec,
   onSelectTab,
   extraAction,
   children,
-}) => (
-  <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl p-6 flex flex-col gap-4 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
+}) => {
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  return (
+  <div
+    ref={cardRef}
+    data-exportable-chart="true"
+    data-export-name={`step3-${dimension}-${title}`}
+    className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl p-6 flex flex-col gap-4 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md"
+  >
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <span
-            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] uppercase tracking-[0.08em] font-semibold border"
-            style={{
-              backgroundColor: badgeStyle.bg,
-              color: badgeStyle.text,
-              borderColor: badgeStyle.border,
-            }}
+            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] uppercase tracking-[0.08em] font-semibold ${ADKOTM_COLORS[dimension].badgeClass}`}
           >
             {badgeText}
           </span>
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-normal tabular-nums bg-[#F2F5F3] text-[#64748B] border border-[#E2E6E4]">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-normal tabular-nums border-0 bg-[#F2F5F3] text-[#64748B] dark:bg-white/[0.08]! dark:text-[#94A3B8]!">
             {coverageText}
           </span>
         </div>
@@ -66,7 +73,13 @@ const CategoryCardShell: React.FC<CardShellProps> = ({
         <p className="text-[13px] font-normal text-[#64748B] mt-0.5 leading-snug">{subtitle}</p>
       </div>
 
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-1.5 shrink-0" data-export-ignore="true">
+        <ChartExportActions
+          getTarget={() => cardRef.current}
+          chartSpec={chartSpec}
+          exportName={`step3-${dimension}-${title}`}
+          compact
+        />
         {extraAction}
         {onSelectTab && (
           <button
@@ -84,7 +97,8 @@ const CategoryCardShell: React.FC<CardShellProps> = ({
 
     {children}
   </div>
-);
+  );
+};
 
 /**
  * A · Activities → Sorted Horizontal Bar Chart (#4FA896 / #96D6C7 mint green)
@@ -125,8 +139,22 @@ export const ActivitiesCategoryChart: React.FC<CategoryChartBaseProps> = ({
       badgeText="A · ACTIVITIES"
       badgeStyle={{ bg: '#DDF3ED', text: '#1C5B4E', border: '#96D6C7' }}
       title="Routines, Shopping & Consumption Habits"
-      subtitle="Ranked by signal frequency · Click a bar to inspect quotes or filter"
-      coverageText={`${group?.statedCount ?? 0}/${totalRecords} stated`}
+      subtitle="Interview reach per behavior · Click a bar to inspect quotes or filter"
+      coverageText={`${group?.statedCount ?? 0}/${totalRecords} interviews`}
+      chartSpec={() => ({
+        title: 'A · Activities — Routines, Shopping & Consumption Habits',
+        subtitle: `${group?.statedCount ?? 0}/${totalRecords} stated`,
+        type: 'horizontalBar',
+        labels: sortedItems.slice(0, 12).map((i) => i.label),
+        datasets: [
+          {
+            label: 'Signals',
+            data: sortedItems.slice(0, 12).map((i) => i.count),
+            backgroundColor: '#4FA896',
+          },
+        ],
+        xAxisTitle: 'Signals',
+      })}
       onSelectTab={onSelectTab}
     >
       {showSearch && (
@@ -225,8 +253,23 @@ export const DemographicsCategoryChart: React.FC<CategoryChartBaseProps> = ({
       badgeText="D · DEMOGRAPHICS"
       badgeStyle={{ bg: '#DCE8F7', text: '#234B78', border: '#A7C6EA' }}
       title={subMode === 'RL' && hasRL ? 'Residential Location [RL]' : 'Family Roles [FR]'}
-      subtitle="Horizontal comparison bars including Unstated (Null) without pie crowding"
-      coverageText={`${activeGroup?.statedCount ?? 0}/${totalRecords} stated`}
+      subtitle="Unique interview reach per participant role (child details isolated under Child Profile)"
+      coverageText={`${activeGroup?.statedCount ?? 0}/${totalRecords} interviews`}
+      chartSpec={() => ({
+        title:
+          subMode === 'RL' && hasRL
+            ? 'D · Demographics — Residential Location [RL]'
+            : 'D · Demographics — Family Roles [FR]',
+        subtitle: `${activeGroup?.statedCount ?? 0}/${totalRecords} stated`,
+        type: 'doughnut',
+        labels: items.map((i) => i.label),
+        datasets: [
+          {
+            label: 'Interviews',
+            data: items.map((i) => i.count),
+          },
+        ],
+      })}
       onSelectTab={onSelectTab}
       extraAction={
         hasFR && hasRL ? (
@@ -362,6 +405,19 @@ export const KnowledgeCategoryChart: React.FC<CategoryChartBaseProps> = ({
       title="Gut Health Awareness [AW]"
       subtitle="100% proportional breakdown showing both % of stated and % of total N"
       coverageText={`${group.statedCount}/${totalRecords} stated`}
+      chartSpec={() => ({
+        title: 'K · Knowledge — Gut Health Awareness [AW]',
+        subtitle: `${group.statedCount}/${totalRecords} stated`,
+        type: 'doughnut',
+        labels: segments.map((s) => s.label),
+        datasets: [
+          {
+            label: 'Interviews',
+            data: segments.map((s) => s.count),
+            backgroundColor: segments.map((s) => s.color),
+          },
+        ],
+      })}
       onSelectTab={onSelectTab}
     >
       {/* 100% Stacked Horizontal Bar */}
@@ -465,6 +521,18 @@ export const ObjectsCategoryChart: React.FC<CategoryChartBaseProps> = ({
       title="Objects & Products [PP & PP1]"
       subtitle="Separate stated denominators for products purchased and named brands"
       coverageText={`${totalSignals} coded signal${totalSignals === 1 ? '' : 's'}`}
+      chartSpec={() => ({
+        title: 'O · Objects — Products Purchased [PP]',
+        subtitle: `${totalSignals} coded signals`,
+        type: 'doughnut',
+        labels: ppItems.slice(0, 10).map((i) => i.label),
+        datasets: [
+          {
+            label: 'Signals',
+            data: ppItems.slice(0, 10).map((i) => i.count),
+          },
+        ],
+      })}
       onSelectTab={onSelectTab}
     >
       <div className="space-y-4">
@@ -654,6 +722,20 @@ export const TimingCategoryChart: React.FC<CategoryChartBaseProps> = ({
       title="Consumption & Purchase Cadence"
       subtitle="100% stacked cadence tiers with exact counts and valid percentages"
       coverageText={`${group.statedCount}/${totalRecords} stated`}
+      chartSpec={() => ({
+        title: 'T · Timing — Consumption & Purchase Cadence',
+        subtitle: `${group.statedCount}/${totalRecords} stated`,
+        type: 'horizontalBar',
+        labels: segments.map((s) => s.label),
+        datasets: [
+          {
+            label: 'Interviews',
+            data: segments.map((s) => s.count),
+            backgroundColor: segments.map((s) => s.color),
+          },
+        ],
+        xAxisTitle: 'Interviews',
+      })}
       onSelectTab={onSelectTab}
     >
       {/* 100% Stacked Horizontal Bar */}
@@ -742,6 +824,23 @@ export const MetadataVenuesCategoryChart: React.FC<
       title="Retail Fieldwork Venues [IL]"
       subtitle="Interview counts and stated share across fieldwork locations"
       coverageText={`${group?.statedCount ?? 0}/${totalRecords} stated`}
+      chartSpec={() => {
+        const venueItems = (group?.items || []).filter((i) => i.key !== '__null__' && i.count > 0);
+        return {
+          title: 'M · Metadata — Retail Fieldwork Venues [IL]',
+          subtitle: `${group?.statedCount ?? 0}/${totalRecords} stated`,
+          type: 'horizontalBar',
+          labels: venueItems.map((i) => i.label),
+          datasets: [
+            {
+              label: 'Interviews',
+              data: venueItems.map((i) => i.count),
+              backgroundColor: '#7B8C84',
+            },
+          ],
+          xAxisTitle: 'Interviews',
+        };
+      }}
       onSelectTab={onSelectTab}
       extraAction={
         onOpenMap ? (

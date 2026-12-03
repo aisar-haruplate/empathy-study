@@ -1,81 +1,117 @@
-/* HaruPlate Malaysia — Warm Charcoal-Slate Dark Mode Palette (#121614 / #1A201D / #222926 / #2A332F) */
+/* HaruPlate Malaysia — Executive Glassmorphism / Professional Futurist Dark Mode (#0a0a0c) */
+/* Scoped strictly under html.dark so Light Mode remains 100% untouched. */
 
 html.dark {
   color-scheme: dark;
 
-  /* Core Dark Surfaces & Ink */
-  --md-surface: #121614;
-  --md-on-surface: #F3F6F4;
-  --md-on-surface-variant: #A3B0AA;
+  /* Core Obsidian Canvas & Crisp Slate Ink */
+  --md-surface: #0a0a0c;
+  --md-on-surface: #F8FAFC;
+  --md-on-surface-variant: #94A3B8;
 
-  --md-primary: #528BCA;
-  --md-on-primary: #FFFFFF;
-  --md-primary-container: rgba(82, 139, 202, 0.22);
-  --md-on-primary-container: #B8D7F7;
+  /* Luminous Cyan / Sky / Emerald / Caution / Alert Tokens */
+  --md-primary: #22d3ee;
+  --md-on-primary: #041014;
+  --md-primary-container: rgba(34, 211, 238, 0.14);
+  --md-on-primary-container: #67e8f9;
 
-  --md-secondary: #4FA896;
-  --md-secondary-mint: #96D6C7;
-  --md-secondary-container: rgba(79, 168, 150, 0.2);
-  --md-on-secondary-container: #96D6C7;
+  --md-secondary: #4ade80;
+  --md-secondary-mint: #4ade80;
+  --md-secondary-container: rgba(74, 222, 128, 0.12);
+  --md-on-secondary-container: #4ade80;
 
-  --md-tertiary: #E5B822;
-  --md-tertiary-sunburst: #F7D147;
-  --md-tertiary-container: rgba(247, 209, 71, 0.18);
-  --md-on-tertiary-container: #FBE48A;
+  --md-tertiary: #facc15;
+  --md-tertiary-sunburst: #facc15;
+  --md-tertiary-container: rgba(250, 204, 21, 0.14);
+  --md-on-tertiary-container: #fde047;
 
-  --md-error: #D97A75;
-  --md-error-strong: #ED5353;
-  --md-error-container: rgba(217, 122, 117, 0.2);
-  --md-on-error-container: #F5B8B4;
+  --md-error: #ef4444;
+  --md-error-strong: #ef4444;
+  --md-error-container: rgba(239, 68, 68, 0.12);
+  --md-on-error-container: #f87171;
 
-  --md-surface-container: #1A201D;
-  --md-surface-container-low: #222926;
-  --md-outline: #7D8C85;
-  --md-outline-variant: #2A332F;
+  --md-surface-container: rgba(255, 255, 255, 0.03);
+  --md-surface-container-low: rgba(255, 255, 255, 0.04);
+  --md-outline: #64748B;
+  --md-outline-variant: rgba(255, 255, 255, 0.06);
 
-  --pebble-blush-tint: rgba(246, 190, 186, 0.18);
-  --pebble-blush-ink: #F6CBC7;
-  --pebble-periwinkle-tint: rgba(124, 140, 224, 0.2);
-  --pebble-periwinkle-ink: #C5CEFA;
+  --pebble-blush-tint: rgba(239, 68, 68, 0.12);
+  --pebble-blush-ink: #f87171;
+  --pebble-periwinkle-tint: rgba(129, 140, 248, 0.15);
+  --pebble-periwinkle-ink: #c7d2fe;
 }
 
 html.dark body {
-  background-color: #121614;
-  color: #F3F6F4;
+  background-color: #0a0a0c;
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(34, 211, 238, 0.055), transparent 55%),
+    radial-gradient(circle at 85% 18%, rgba(14, 165, 233, 0.035), transparent 45%);
+  background-attachment: fixed;
+  color: #F8FAFC;
 }
 
-/* Elevation Shadows Tuned for Dark Surfaces */
+/* Soften atmospheric light-mode blobs on obsidian canvas */
+html.dark .mix-blend-multiply {
+  mix-blend-mode: screen;
+  opacity: 0.16;
+}
+
+/* ── Glassmorphic Elevation Shadows ── */
 html.dark .shadow-studio {
-  box-shadow: 0 2px 12px -2px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
 }
 
-/* ── App Canvas, Elevated Cards & Tonal Nested Surfaces ── */
+/* ── App Canvas, Translucent Glass Cards & Tonal Inner Tracks ── */
 html.dark .bg-\[\#FDFCF8\] {
-  background-color: #121614;
+  background-color: #0a0a0c;
 }
 html.dark .bg-\[\#FDFCF8\]\/90 {
-  background-color: rgba(18, 22, 20, 0.92);
+  background-color: rgba(10, 10, 12, 0.82);
+  backdrop-filter: blur(24px);
 }
 html.dark .bg-\[\#FDFCF8\]\/95 {
-  background-color: rgba(26, 32, 29, 0.96);
+  background-color: rgba(14, 15, 20, 0.92);
+  backdrop-filter: blur(28px);
 }
+
+/* Elevated Glass Cards (override legacy charcoal dark:bg-[#1A201D] and bg-white) */
 html.dark .bg-white,
-html.dark .bg-\[\#FFFFFF\] {
-  background-color: #1A201D;
+html.dark .bg-\[\#FFFFFF\],
+html.dark .dark\:bg-\[\#1A201D\] {
+  background-color: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
 }
+
+/* Keep fixed modals, drawers, tooltips & dropdown menus opaque enough to stay legible */
+html.dark .fixed .bg-white,
+html.dark .fixed .dark\:bg-\[\#1A201D\],
+html.dark .fixed .bg-\[\#FDFCF8\],
+html.dark [role="menu"].bg-white,
+html.dark [role="tooltip"].bg-white,
+html.dark [data-highlight-popover="true"] {
+  background-color: rgba(15, 17, 22, 0.92);
+  backdrop-filter: blur(28px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65);
+}
+
 html.dark .bg-white\/95,
 html.dark .bg-white\/90,
 html.dark .bg-white\/85,
 html.dark .bg-\[\#FFFFFF\]\/85 {
-  background-color: rgba(26, 32, 29, 0.95);
+  background-color: rgba(16, 18, 24, 0.88);
+  backdrop-filter: blur(20px);
 }
 html.dark .bg-white\/80,
 html.dark .bg-white\/70,
 html.dark .bg-white\/60,
 html.dark .bg-white\/50 {
-  background-color: rgba(26, 32, 29, 0.85);
+  background-color: rgba(255, 255, 255, 0.04);
 }
 
+/* Tonal Inner Tracks & Sub-Panels */
 html.dark .bg-\[\#F2F5F3\],
 html.dark .bg-\[\#F2F5F3\]\/85,
 html.dark .bg-\[\#F2F5F3\]\/80,
@@ -85,6 +121,8 @@ html.dark .bg-\[\#F2F5F3\]\/65,
 html.dark .bg-\[\#F2F5F3\]\/60,
 html.dark .bg-\[\#F2F5F3\]\/55,
 html.dark .bg-\[\#F2F5F3\]\/50,
+html.dark .dark\:bg-\[\#222926\],
+html.dark .dark\:bg-\[\#1E2522\],
 html.dark .bg-\[\#F7F5F0\],
 html.dark .bg-\[\#F7F5F0\]\/80,
 html.dark .bg-\[\#F7F5F0\]\/70,
@@ -105,28 +143,42 @@ html.dark .bg-zinc-50,
 html.dark .bg-zinc-100,
 html.dark .bg-stone-50,
 html.dark .bg-stone-100 {
-  background-color: #222926;
+  background-color: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.05);
+}
+
+/* Primary MD3 CTA Buttons -> Unified Cornflower Blue (#528BCA) with White Text */
+html.dark .md3-btn-primary {
+  background-color: #528BCA;
+  background-image: none;
+  color: #FFFFFF;
+  font-weight: 500;
+  box-shadow: 0 2px 10px rgba(82, 139, 202, 0.32);
+}
+html.dark .md3-btn-primary:hover {
+  background-color: #467BB8;
+  box-shadow: 0 4px 14px rgba(82, 139, 202, 0.42);
 }
 
 /* MD3 tonal buttons & fields in Dark Mode */
 html.dark .md3-btn-tonal {
-  background-color: #222926;
-  color: #F3F6F4;
-  border: 0;
-  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.28);
+  background-color: rgba(255, 255, 255, 0.05);
+  color: #F1F5F9;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
 }
 html.dark .md3-btn-tonal:hover {
-  background-color: #2A332F;
+  background-color: rgba(255, 255, 255, 0.09);
 }
 html.dark .md3-field {
-  background-color: #222926;
-  color: #F3F6F4;
-  border-color: #2A332F;
+  background-color: rgba(255, 255, 255, 0.04);
+  color: #F8FAFC;
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
-/* Horizontal bar tracks on dark cards */
+/* Horizontal bar tracks on dark glass cards */
 html.dark .bg-\[\#E2E6E4\] {
-  background-color: #2A332F;
+  background-color: rgba(255, 255, 255, 0.07);
 }
 
 html.dark .hover\:bg-\[\#F7F5F0\]:hover,
@@ -136,11 +188,12 @@ html.dark .hover\:bg-\[\#EAE6DF\]\/60:hover,
 html.dark .hover\:bg-\[\#E2E6E4\]\/60:hover,
 html.dark .hover\:bg-white:hover,
 html.dark .hover\:bg-white\/80:hover,
-html.dark .hover\:bg-\[\#FFFFFF\]:hover {
-  background-color: #2A332F;
+html.dark .hover\:bg-\[\#FFFFFF\]:hover,
+html.dark .dark\:hover\:bg-\[\#2A332F\]:hover {
+  background-color: rgba(255, 255, 255, 0.08);
 }
 
-/* ── Hairline Borders & Dividers ── */
+/* ── Glass Hairline Borders & Dividers ── */
 html.dark .border-\[\#EAE6DF\],
 html.dark .border-\[\#E2E6E4\],
 html.dark .border-\[\#E2E6E4\]\/80,
@@ -151,26 +204,29 @@ html.dark .border-\[\#D4DFD9\],
 html.dark .border-\[\#E0E7E3\],
 html.dark .border-\[\#D6D0C6\],
 html.dark .border-\[\#E5E7EB\],
-html.dark .border-\[\#C7CECA\] {
-  border-color: #2A332F;
+html.dark .border-\[\#C7CECA\],
+html.dark .dark\:border-\[\#2A332F\],
+html.dark .dark\:border-\[\#2E3834\] {
+  border-color: rgba(255, 255, 255, 0.06);
 }
 
 html.dark .divide-\[\#EAE6DF\] > :not(:last-child),
 html.dark .divide-\[\#E2E6E4\] > :not(:last-child),
 html.dark .divide-\[\#E2E6E4\]\/80 > :not(:last-child),
 html.dark .divide-\[\#E2E6E4\]\/75 > :not(:last-child),
-html.dark .divide-\[\#E7ECE9\] > :not(:last-child) {
-  border-color: #2A332F;
+html.dark .divide-\[\#E7ECE9\] > :not(:last-child),
+html.dark .dark\:divide-\[\#2E3834\] > :not(:last-child) {
+  border-color: rgba(255, 255, 255, 0.06);
 }
 
-/* ── Primary & Secondary Typography Ink ── */
+/* ── Crisp Executive Text Hierarchy (#F8FAFC / #94A3B8 / #64748B) ── */
 html.dark .text-\[\#1C1B1F\],
 html.dark .text-\[\#1E2421\],
 html.dark .text-\[\#1B2420\],
 html.dark .text-\[\#292524\],
 html.dark .text-\[\#0F172A\],
 html.dark .text-\[\#1E293B\] {
-  color: #F3F6F4;
+  color: #F8FAFC;
 }
 
 html.dark .text-\[\#444846\],
@@ -178,7 +234,7 @@ html.dark .text-\[\#4F5E57\],
 html.dark .text-\[\#57534E\],
 html.dark .text-\[\#334155\],
 html.dark .text-\[\#475569\] {
-  color: #C4D0CA;
+  color: #94A3B8;
 }
 
 html.dark .text-\[\#78716C\],
@@ -186,17 +242,17 @@ html.dark .text-\[\#727975\],
 html.dark .text-\[\#64748B\],
 html.dark .text-\[\#7A8881\],
 html.dark .text-\[\#94A3B8\] {
-  color: #A3B0AA;
+  color: #64748B;
 }
 
 html.dark .hover\:text-\[\#1C1B1F\]:hover,
 html.dark .hover\:text-\[\#1E293B\]:hover,
 html.dark .hover\:text-\[\#292524\]:hover {
-  color: #FFFFFF;
+  color: #F8FAFC;
 }
 
-/* ── 4-Pebble Semantic Tints in Dark Mode ── */
-/* 1. Cornflower Blue (#528BCA) */
+/* ── Semantic Glass Tints & Luminous Accents in Dark Mode ── */
+/* 1. Cyan / Sky Blue (#22d3ee / #0ea5e9) — Primary & Knowledge [K] */
 html.dark .bg-\[\#EEF4FB\],
 html.dark .bg-\[\#EEF4FB\]\/70,
 html.dark .bg-\[\#EEF4FB\]\/65,
@@ -216,158 +272,172 @@ html.dark .bg-\[\#DCE8F7\]\/30,
 html.dark .bg-\[\#EAF1FA\],
 html.dark .bg-\[\#E1EEF9\],
 html.dark .bg-\[\#E4EEF9\] {
-  background-color: rgba(82, 139, 202, 0.22);
+  background-color: rgba(34, 211, 238, 0.12);
 }
 html.dark .hover\:bg-\[\#EEF4FB\]:hover,
 html.dark .hover\:bg-\[\#EEF4FB\]\/65:hover,
 html.dark .hover\:bg-\[\#E4EEF9\]:hover,
 html.dark .hover\:bg-\[\#DCE8F7\]:hover,
 html.dark .hover\:bg-\[\#DCE8F7\]\/60:hover {
-  background-color: rgba(82, 139, 202, 0.3);
+  background-color: rgba(34, 211, 238, 0.2);
 }
 html.dark .border-\[\#D4E3F5\],
 html.dark .border-\[\#A7C6EA\] {
-  border-color: rgba(82, 139, 202, 0.4);
+  border-color: rgba(34, 211, 238, 0.25);
 }
 html.dark .text-\[\#234B78\],
-html.dark .text-\[\#132B47\] {
-  color: #B2D5F7;
+html.dark .text-\[\#132B47\],
+html.dark .text-\[\#528BCA\] {
+  color: #22d3ee;
 }
 
-/* 2. Mint Green (#96D6C7 / #4FA896) */
+/* 2. Emerald (#4ade80) — Verified, Cleaned, Growth & Activities [A] */
 html.dark .bg-\[\#F2FBF8\],
 html.dark .bg-\[\#F2FBF8\]\/70,
 html.dark .bg-\[\#F2FBF8\]\/65,
 html.dark .bg-\[\#E6F5F1\],
+html.dark .bg-\[\#E8F6F2\],
 html.dark .bg-\[\#DDF3ED\],
 html.dark .bg-\[\#DDF5EE\],
 html.dark .bg-\[\#E9F7F3\],
 html.dark .bg-\[\#ECFDF5\] {
-  background-color: rgba(79, 168, 150, 0.22);
+  background-color: rgba(74, 222, 128, 0.12);
 }
 html.dark .text-\[\#1E4D42\],
 html.dark .text-\[\#1C5B4E\],
+html.dark .text-\[\#2F7A6B\],
 html.dark .text-\[\#133830\],
-html.dark .text-\[\#133830\]\/90 {
-  color: #96D6C7;
+html.dark .text-\[\#133830\]\/90,
+html.dark .text-\[\#4FA896\] {
+  color: #4ade80;
 }
 html.dark .bg-\[\#96D6C7\] {
-  background-color: #2B6B5E;
+  background-color: rgba(74, 222, 128, 0.22);
 }
 html.dark .bg-\[\#96D6C7\] .text-\[\#1E4D42\],
 html.dark .bg-\[\#96D6C7\].text-\[\#1E4D42\],
 html.dark .bg-\[\#96D6C7\].text-\[\#133830\] {
-  color: #EAF9F5;
+  color: #86efac;
 }
 
-/* 3. Sunburst Yellow (#F7D147 / #E5B822) */
+/* 3. Caution Yellow (#facc15) — Warnings, Medium Tiers & Objects [O] */
 html.dark .bg-\[\#FEFBEB\],
 html.dark .bg-\[\#FEFBEB\]\/65,
 html.dark .bg-\[\#FEFBEB\]\/60,
 html.dark .bg-\[\#FEF4C7\],
 html.dark .bg-\[\#FDF3C7\],
 html.dark .bg-\[\#FDF3C7\]\/60 {
-  background-color: rgba(247, 209, 71, 0.18);
+  background-color: rgba(250, 204, 21, 0.14);
 }
 html.dark .hover\:bg-\[\#FDF3C7\]:hover {
-  background-color: rgba(247, 209, 71, 0.28);
+  background-color: rgba(250, 204, 21, 0.24);
 }
 html.dark .text-\[\#6B5306\],
 html.dark .text-\[\#735907\],
-html.dark .text-\[\#3B2E00\] {
-  color: #FBE48A;
+html.dark .text-\[\#3B2E00\],
+html.dark .text-\[\#E5B822\] {
+  color: #facc15;
 }
 
-/* 4. Periwinkle (Demographic D & Timing T pills) */
+/* 4. Indigo / Periwinkle — Demographics [D] & Timing [T] */
 html.dark .bg-\[\#F3F5FD\],
 html.dark .bg-\[\#EEF1FC\],
 html.dark .bg-\[\#E4E8FA\] {
-  background-color: rgba(124, 140, 224, 0.22);
+  background-color: rgba(129, 140, 248, 0.16);
 }
 html.dark .text-\[\#33418A\],
 html.dark .text-\[\#5B6AD0\] {
-  color: #C3CCFA;
+  color: #a5b4fc;
 }
 
-/* 5. Coral / Rose (Destructive / Error / Delete) */
+/* 5. Alert Red (#ef4444) — Strictly Destructive / Delete / Remove / Reject / Error */
 html.dark .bg-\[\#FBEAE9\],
+html.dark .bg-\[\#FBECEB\],
 html.dark .bg-\[\#FDF4F3\],
 html.dark .bg-\[\#FDECEC\],
 html.dark .bg-\[\#F5D6D4\],
 html.dark .bg-\[\#FAE5E3\] {
-  background-color: rgba(217, 122, 117, 0.2);
+  background-color: rgba(239, 68, 68, 0.12);
 }
 html.dark .hover\:bg-\[\#FDECEC\]:hover,
 html.dark .hover\:bg-\[\#FDF4F3\]:hover {
-  background-color: rgba(237, 83, 83, 0.25);
+  background-color: rgba(239, 68, 68, 0.22);
 }
 html.dark .text-\[\#7A3A36\],
-html.dark .text-\[\#B93838\] {
-  color: #F5B4B0;
+html.dark .text-\[\#B93838\],
+html.dark .text-\[\#C85A54\] {
+  color: #f87171;
 }
 
 /* ── Transcript Highlight <mark> Readability in Dark Mode ── */
 html.dark .transcript-surface {
-  background-color: #1A201D;
-  color: #F3F6F4;
+  background-color: rgba(255, 255, 255, 0.025);
+  color: #F1F5F9;
 }
 html.dark .transcript-surface mark {
-  color: #F3F6F4;
+  color: #F8FAFC;
 }
 
 /* ── Form Controls & Input Wells ── */
 html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 html.dark textarea,
 html.dark select {
-  background-color: #222926;
-  color: #F3F6F4;
-  border-color: #2A332F;
+  background-color: rgba(255, 255, 255, 0.04);
+  color: #F8FAFC;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+html.dark select option {
+  background-color: #111318;
+  color: #F8FAFC;
 }
 html.dark input::placeholder,
 html.dark textarea::placeholder {
-  color: #7D8C85;
+  color: #64748B;
 }
 
 /* ── Frosted Modal Backdrops ── */
 html.dark .bg-\[\#2B3440\]\/20,
 html.dark .bg-\[\#2B3440\]\/25,
 html.dark .bg-\[\#292524\]\/45,
-html.dark .bg-\[\#292524\]\/40 {
-  background-color: rgba(8, 12, 10, 0.65);
+html.dark .bg-\[\#292524\]\/40,
+html.dark .bg-\[\#1B2420\]\/40,
+html.dark .bg-\[\#1B2420\]\/45 {
+  background-color: rgba(4, 5, 8, 0.72);
 }
 
 /* ── Gradient Bottom Fades ── */
 html.dark .from-\[\#FDFCF8\] {
-  --tw-gradient-from: #1A201D;
+  --tw-gradient-from: #0a0a0c;
 }
-html.dark .via-\[\#FDFCF8\]\/80 {
-  --tw-gradient-via: rgba(26, 32, 29, 0.82);
+html.dark .via-\[\#FDFCF8\]\/80,
+html.dark .via-\[\#FDFCF8\]\/75 {
+  --tw-gradient-via: rgba(10, 10, 12, 0.82);
 }
 
 /* ── SVG Donut Ring & Recharts Legibility in Dark Mode ── */
 html.dark svg text[fill="#1E293B"],
 html.dark svg text[fill="#1C1B1F"],
 html.dark svg text[fill="#292524"] {
-  fill: #F3F6F4;
+  fill: #F8FAFC;
 }
 html.dark svg text[fill="#64748B"],
 html.dark svg text[fill="#444846"],
 html.dark svg text[fill="#727975"] {
-  fill: #A3B0AA;
+  fill: #94A3B8;
 }
 html.dark svg path[stroke="#FFFFFF"],
 html.dark svg path[stroke="#FDFCF8"] {
-  stroke: #1A201D;
+  stroke: #0a0a0c;
 }
 html.dark .recharts-cartesian-grid line {
-  stroke: #2A332F;
+  stroke: rgba(255, 255, 255, 0.07);
 }
 html.dark .recharts-text,
 html.dark .recharts-cartesian-axis-tick-value {
-  fill: #A3B0AA;
+  fill: #94A3B8;
 }
 html.dark .recharts-default-tooltip {
-  background-color: #1A201D !important;
-  border-color: #2A332F !important;
-  color: #F3F6F4 !important;
+  background-color: rgba(15, 17, 22, 0.94) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  color: #F8FAFC !important;
 }

@@ -113,6 +113,17 @@ export function useChartReveal(
     return () => observer.disconnect();
   }, [resetKey, targetEl, threshold, rootMargin, instant, totalMs]);
 
+  // Snap immediately to 100% when a PNG chart export requests completed visual state
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleForceReveal = () => {
+      setHasEntered(true);
+      setElapsedMs(totalMs);
+    };
+    window.addEventListener('empathy_force_chart_reveal', handleForceReveal);
+    return () => window.removeEventListener('empathy_force_chart_reveal', handleForceReveal);
+  }, [totalMs]);
+
   // Run 60fps requestAnimationFrame timeline once the element has entered the viewport
   useEffect(() => {
     if (instant) {

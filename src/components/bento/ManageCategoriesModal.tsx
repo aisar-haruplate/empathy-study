@@ -59,13 +59,15 @@ interface ManageCategoriesModalProps {
   }) => void;
 }
 
+import { ADKOTM_COLORS } from '../../lib/adkotmColors';
+
 const DIM_OPTIONS: { id: ADKOTMDimensionKey; label: string; badgeClass: string }[] = [
-  { id: 'O', label: 'O • Objects', badgeClass: 'bg-[#FEFBEB] text-[#6B5306] border-[#F7D147]' },
-  { id: 'A', label: 'A • Activities', badgeClass: 'bg-[#F2FBF8] text-[#1E4D42] border-[#96D6C7]' },
-  { id: 'K', label: 'K • Knowledge', badgeClass: 'bg-[#F2F7FC] text-[#234B78] border-[#528BCA]/45' },
-  { id: 'D', label: 'D • Demographics', badgeClass: 'bg-[#F3F5FD] text-[#33418A] border-[#7C8CE0]/50' },
-  { id: 'T', label: 'T • Timing', badgeClass: 'bg-[#FBEAE9] text-[#7A3A36] border-[#D97A75]/45' },
-  { id: 'M', label: 'M • Metadata', badgeClass: 'bg-[#FDF4F3] text-[#7A3A36] border-[#F6BEBA]' },
+  { id: 'O', label: 'O • Objects', badgeClass: ADKOTM_COLORS.O.badgeClass },
+  { id: 'A', label: 'A • Activities', badgeClass: ADKOTM_COLORS.A.badgeClass },
+  { id: 'K', label: 'K • Knowledge', badgeClass: ADKOTM_COLORS.K.badgeClass },
+  { id: 'D', label: 'D • Demographics', badgeClass: ADKOTM_COLORS.D.badgeClass },
+  { id: 'T', label: 'T • Timing', badgeClass: ADKOTM_COLORS.T.badgeClass },
+  { id: 'M', label: 'M • Metadata', badgeClass: ADKOTM_COLORS.M.badgeClass },
 ];
 
 export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({

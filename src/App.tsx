@@ -142,12 +142,35 @@ export default function App() {
    * Safe JSON POST helper that gracefully handles HTML gateway timeouts (504, 502)
    * and prevents "Unexpected token <" syntax errors
    */
-  const safePostJson = async <T = any>(url: string, payload: any): Promise<T> => {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+  const safePostJson = async <T = any>(
+    url: string,
+    payload: any,
+    options?: { timeoutMs?: number }
+  ): Promise<T> => {
+    const controller = options?.timeoutMs ? new AbortController() : null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    if (controller && options?.timeoutMs) {
+      timer = setTimeout(() => controller.abort(), options.timeoutMs);
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+    } catch (err: any) {
+      if (err?.name === 'AbortError' && options?.timeoutMs) {
+        throw new Error(
+          `Request timed out after ${Math.round(options.timeoutMs / 1000)}s. Please retry.`
+        );
+      }
+      throw err;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
 
     const contentType = res.headers.get('content-type') || '';
     const isJson = contentType.includes('application/json');
@@ -900,24 +923,7 @@ export default function App() {
   const evaluatedCount = records.filter((r) => isHumanVerifiedRecord(r) && r.crossAnalysisEvaluations && Object.keys(r.crossAnalysisEvaluations).length > 0).length;
 
   return (
-    <div className="min-h-screen bg-[#FDFCF8] text-[#292524] font-sans selection:bg-[#FEFBEB] selection:text-[#292524] w-full max-w-full overflow-x-hidden relative">
-      {/* Subtle Paper Grain Texture strictly on app canvas */}
-      <svg
-        aria-hidden="true"
-        className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-[0.14] mix-blend-multiply"
-      >
-        <filter id="empathy-paper-grain">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.65"
-            numOctaves="3"
-            stitchTiles="stitch"
-          />
-          <feColorMatrix type="saturate" values="0" />
-        </filter>
-        <rect width="100%" height="100%" filter="url(#empathy-paper-grain)" />
-      </svg>
-
+    <div className="min-h-screen bg-[#FDFCF8] dark:bg-[#0a0a0c] text-[#292524] dark:text-[#F8FAFC] font-sans selection:bg-[#FEFBEB] selection:text-[#292524] w-full max-w-full overflow-x-hidden relative">
       {/* Atmospheric Material You organic blur shapes (Mint Green, Cornflower Blue, Sunburst Yellow) */}
       <div
         aria-hidden="true"
@@ -959,8 +965,8 @@ export default function App() {
             <div className="bg-[#F2F5F3] rounded-[32px] p-5 sm:p-7 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-[#DCE8F7] text-[#132B47] flex items-center justify-center shrink-0">
-                    <HeartHandshake className="w-6 h-6 text-[#528BCA]" />
+                  <div className="w-12 h-12 rounded-2xl border-0 bg-[#EAF1FA] text-[#528BCA] dark:bg-[#22d3ee]/10 dark:text-[#22d3ee] flex items-center justify-center shrink-0">
+                    <HeartHandshake className="w-6 h-6" />
                   </div>
                   <div>
                     <div className="flex items-center gap-3 flex-wrap">

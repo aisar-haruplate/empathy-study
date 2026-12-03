@@ -36,6 +36,7 @@ import {
   saveCustomTaxonomy,
 } from '../../lib/taxonomyCrud';
 import { OverviewBentoTab } from '../bento/OverviewBentoTab';
+import { CohortProductBreakdownPanel } from '../charts/CohortProductBreakdownPanel';
 import { DimensionBreakdownSection } from '../bento/DimensionBreakdownSection';
 import { TraceabilityDrawer } from '../bento/TraceabilityDrawer';
 import { ManageCategoriesModal } from '../bento/ManageCategoriesModal';
@@ -463,7 +464,7 @@ export const DecodeAnalyticsView: React.FC<DecodeAnalyticsViewProps> = ({
           ref={subTabsRef}
           role="tablist"
           aria-label="ADKOTM Decode Analytics Dimensions"
-          className="relative flex w-full items-stretch rounded-xl border-0 bg-[#F2F5F3] dark:bg-[#222926] overflow-x-auto no-scrollbar divide-x divide-[#E2E6E4]/60 dark:divide-[#2E3834] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)]"
+          className="relative flex w-full items-stretch rounded-xl border-0 bg-[#F2F5F3] dark:bg-white/[0.04] dark:border dark:border-white/[0.05] overflow-x-auto no-scrollbar divide-x divide-[#E2E6E4]/60 dark:divide-white/[0.06] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)]"
         >
           {/* Single Gliding Elevated Active Tab Block + Bottom Accent */}
           {subTabIndicator.ready && subTabIndicator.width > 0 && (
@@ -473,7 +474,7 @@ export const DecodeAnalyticsView: React.FC<DecodeAnalyticsViewProps> = ({
                 transform: `translate3d(${subTabIndicator.left}px, 0, 0)`,
                 width: `${subTabIndicator.width}px`,
               }}
-              className={`pointer-events-none absolute inset-y-0 left-0 z-0 bg-white dark:bg-[#1A201D] shadow-sm will-change-[transform,width] ${
+              className={`pointer-events-none absolute inset-y-0 left-0 z-0 bg-white dark:bg-white/[0.08] shadow-sm will-change-[transform,width] ${
                 activeTab === FOLDER_TABS[0].id
                   ? 'rounded-l-xl'
                   : activeTab === FOLDER_TABS[FOLDER_TABS.length - 1].id
@@ -548,14 +549,17 @@ export const DecodeAnalyticsView: React.FC<DecodeAnalyticsViewProps> = ({
           className="pt-3"
         >
           {activeTab === 'overview' ? (
-            <OverviewBentoTab
-              datasetsByDim={datasetsByDim}
-              totalRecords={scopedVerifiedRecords.length}
-              onSelectTab={(dim) => setActiveTab(dim)}
-              onTraceItem={(item) => setTraceItem(item)}
-              onOpenMap={onOpenMap}
-              activeFilterKey={activeOverviewFilter?.filterKey || null}
-            />
+            <div className="space-y-6">
+              <OverviewBentoTab
+                datasetsByDim={datasetsByDim}
+                totalRecords={scopedVerifiedRecords.length}
+                onSelectTab={(dim) => setActiveTab(dim)}
+                onTraceItem={(item) => setTraceItem(item)}
+                onOpenMap={onOpenMap}
+                activeFilterKey={activeOverviewFilter?.filterKey || null}
+              />
+              <CohortProductBreakdownPanel records={scopedVerifiedRecords} />
+            </div>
           ) : (
             <div className="space-y-6">
               {/* Dimension Sub-Header Directly on Main Canvas */}
