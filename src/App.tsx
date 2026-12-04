@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { Header } from './components/layout/Header';
+import { BentoTabPanel } from './components/ui/BentoMotion';
 import { InputSection } from './components/layout/InputSection';
 import { SortBar } from './components/layout/SortBar';
 import { TranscriptCard } from './components/layout/TranscriptCard';
@@ -19,6 +21,7 @@ import {
   DriveFileItem,
   ActiveModule,
   InterviewSession,
+  CopilotStep4Context,
 } from './types';
 import { getAccessToken } from './services/firebaseAuthService';
 import { downloadDriveFile, blobToBase64 } from './services/googleDriveService';
@@ -93,6 +96,8 @@ export default function App() {
 
   // In-App AI Assistant & Version Control State (delegated to thin state hook)
   const [isAiAssistantOpen, setIsAiAssistantOpen] = useState(false);
+  const [activeStep3RecordId, setActiveStep3RecordId] = useState<string | null>(null);
+  const [step4CopilotContext, setStep4CopilotContext] = useState<CopilotStep4Context | null>(null);
   const [isVersionModalOpen, setIsVersionModalOpen] = useState(false);
   const {
     aiVersionHistory,
@@ -178,7 +183,7 @@ export default function App() {
     if (!res.ok) {
       if (isJson) {
         const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || `Server error (HTTP ${res.status})`);
+        throw new Error(errJson.message || errJson.error || `Server error (HTTP ${res.status})`);
       } else {
         const rawText = await res.text().catch(() => '');
         if (res.status === 504 || rawText.includes('504 Gateway')) {
@@ -923,18 +928,8 @@ export default function App() {
   const evaluatedCount = records.filter((r) => isHumanVerifiedRecord(r) && r.crossAnalysisEvaluations && Object.keys(r.crossAnalysisEvaluations).length > 0).length;
 
   return (
-    <div className="min-h-screen bg-[#FDFCF8] dark:bg-[#0a0a0c] text-[#292524] dark:text-[#F8FAFC] font-sans selection:bg-[#FEFBEB] selection:text-[#292524] w-full max-w-full overflow-x-hidden relative">
-      {/* Atmospheric Material You organic blur shapes (Mint Green, Cornflower Blue, Sunburst Yellow) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden no-print"
-      >
-        <div className="absolute -top-28 -left-24 w-96 h-96 rounded-full bg-[#96D6C7]/25 blur-3xl mix-blend-multiply" />
-        <div className="absolute top-32 -right-24 w-[28rem] h-[28rem] rounded-full bg-[#528BCA]/18 blur-3xl mix-blend-multiply" />
-        <div className="absolute bottom-12 left-1/3 w-80 h-80 rounded-full bg-[#F7D147]/20 blur-3xl mix-blend-multiply" />
-      </div>
-
-      {/* Unified Space-Saving Top Navigation Bar */}
+    <div className="min-h-screen bg-[#FDFCF8] dark:bg-[#0a0a0c] text-[#0F172A] dark:text-[#F8FAFC] font-sans selection:bg-[#EAF1FA] selection:text-[#0F172A] dark:selection:bg-[#528BCA]/30 dark:selection:text-[#F8FAFC] w-full max-w-full overflow-x-clip relative">
+      {/* Unified Sticky Top Navigation Bar */}
       <Header
         user={user}
         activeModule={activeModule}
@@ -953,41 +948,43 @@ export default function App() {
         evaluatedCount={evaluatedCount}
         onOpenVersionHistory={() => setIsVersionModalOpen(true)}
         activeVersionCount={aiVersionHistory.filter((v) => !v.reverted).length}
-        onOpenAiAssistant={() => setIsAiAssistantOpen(true)}
+        onOpenAiAssistant={() => setIsAiAssistantOpen((prev) => !prev)}
       />
 
-      {/* Main App Container */}
-      <main className="relative z-10 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-5 sm:pt-7 pb-28 min-w-0 overflow-x-hidden">
+      {/* Locked Main App Container (zero horizontal overflow or drawer-induced shift) */}
+      <main className="relative z-10 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6 pb-28 min-w-0 overflow-x-clip">
+        <AnimatePresence mode="wait">
+          <BentoTabPanel panelKey={activeModule}>
         {/* MODULE 1: INTAKE & TRANSCRIPTION (Grouped by Folder Hierarchy) */}
         {activeModule === 'module1_transcript' && (
           <div className="space-y-6">
             {/* Module 1 Context Intro */}
-            <div className="bg-[#F2F5F3] rounded-[32px] p-5 sm:p-7 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
+            <div className="glass-bento-card rounded-2xl p-5 sm:p-6">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-2xl border-0 bg-[#EAF1FA] text-[#528BCA] dark:bg-[#22d3ee]/10 dark:text-[#22d3ee] flex items-center justify-center shrink-0">
-                    <HeartHandshake className="w-6 h-6" />
+                  <div className="w-11 h-11 rounded-xl bg-[#EAF1FA] text-[#528BCA] dark:bg-[#528BCA]/20! dark:text-[#22d3ee]! flex items-center justify-center shrink-0">
+                    <HeartHandshake className="w-5 h-5" aria-hidden="true" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-3 flex-wrap">
-                      <h2 className="font-heading text-2xl sm:text-[32px] leading-tight font-medium text-[#1C1B1F] tracking-[-0.01em]">
+                      <h2 className="font-heading text-2xl sm:text-[28px] leading-tight font-semibold text-[#0F172A] dark:text-[#F8FAFC]! tracking-[-0.02em]">
                         Step 1: Transcribe
                       </h2>
-                      <span className="px-3.5 py-1 rounded-full text-xs font-medium text-[#133830] bg-[#DDF3ED] tabular-nums">
+                      <span className="px-3 py-1 rounded-full text-xs font-semibold text-[#065F46] bg-[#DDF3ED] dark:bg-[#10B981]/15! dark:text-[#6EE7B7]! tabular-nums whitespace-nowrap">
                         {completedTranscriptCount} of {records.length} transcribed
                       </span>
                     </div>
-                    <p className="text-base text-[#444846] mt-1.5 max-w-2xl leading-relaxed">
+                    <p className="text-sm sm:text-base text-[#64748B] dark:text-[#94A3B8]! mt-1.5 max-w-2xl leading-relaxed">
                       Import interview recordings and notes from Google Drive or local files, organized automatically by interview date.
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
-                  <span className="text-xs font-medium text-[#727975] uppercase tracking-wider">
+                  <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]!">
                     View
                   </span>
-                  <span className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#E7ECE9] text-[#1C1B1F]">
+                  <span className="px-3 py-1 rounded-lg text-xs font-semibold bg-[#F5F4EF] dark:bg-white/[0.06]! border border-slate-900/[0.08] dark:border-white/[0.08]! text-[#0F172A] dark:text-[#F8FAFC]! whitespace-nowrap">
                     {groupByFolder ? 'Date Folders' : 'All Files'}
                   </span>
                 </div>
@@ -996,19 +993,19 @@ export default function App() {
 
             {/* Step 1 Completion Signal */}
             {records.length > 0 && completedTranscriptCount === records.length && !isProcessing && (
-              <div className="bg-[#DDF3ED] rounded-[32px] p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+              <div className="bg-[#DDF3ED] dark:bg-[#10B981]/14! border border-[#10B981]/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-full bg-[#4FA896] text-white flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="w-5 h-5" />
+                  <div className="w-10 h-10 rounded-xl bg-[#10B981] text-white flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div>
-                    <div className="text-xl font-heading font-medium text-[#133830] flex items-center gap-2 flex-wrap">
+                    <div className="text-lg font-heading font-semibold text-[#065F46] dark:text-[#6EE7B7]! flex items-center gap-2 flex-wrap">
                       <span>Step 1 Complete</span>
-                      <span className="text-xs font-medium px-3 py-0.5 rounded-full bg-[#96D6C7]/60 text-[#133830] tabular-nums">
+                      <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white/60 dark:bg-[#10B981]/20! text-[#065F46] dark:text-[#A7F3D0]! tabular-nums whitespace-nowrap">
                         All {completedTranscriptCount} Transcribed
                       </span>
                     </div>
-                    <p className="text-base text-[#133830]/90 mt-1 leading-relaxed">
+                    <p className="text-sm text-[#065F46]/90 dark:text-[#94A3B8]! mt-1 leading-relaxed">
                       All interview recordings are transcribed and organized. You are ready to clean and polish conversational text.
                     </p>
                   </div>
@@ -1016,10 +1013,10 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveModule('module2_clean')}
-                  className="md3-btn-primary inline-flex items-center gap-2 px-6 py-2.5 cursor-pointer shrink-0 whitespace-nowrap"
+                  className="md3-btn-primary inline-flex items-center gap-2 px-5 py-2.5 cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <span>Proceed to Step 2: Clean Text</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -1198,27 +1195,24 @@ export default function App() {
 
             {/* Transcript Results: Either Grouped by Date Folder or Flat List */}
             {records.length === 0 ? (
-              <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl p-12 text-center shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]">
-                <div className="w-14 h-14 rounded-2xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] text-[#78716C] flex items-center justify-center mx-auto mb-3.5">
-                  <Inbox className="w-7 h-7" />
+              <div className="glass-bento-card rounded-2xl p-10 sm:p-12 text-center">
+                <div className="w-12 h-12 rounded-xl bg-[#F5F4EF] dark:bg-white/[0.06]! border border-slate-900/[0.08] dark:border-white/[0.08]! text-[#64748B] dark:text-[#94A3B8]! flex items-center justify-center mx-auto mb-3.5">
+                  <Inbox className="w-6 h-6" aria-hidden="true" />
                 </div>
-                <h3 className="text-xl font-bold text-[#292524] tracking-[-0.02em]">
+                <h3 className="text-lg sm:text-xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]! tracking-[-0.02em]">
                   No interview recordings imported yet
                 </h3>
-                <p className="text-lg text-[#57534E] mt-2 leading-relaxed">
-                  Start by picking a field folder or dropping in an audio recording.
-                </p>
-                <p className="text-base text-[#78716C] mt-2 max-w-lg mx-auto leading-relaxed">
-                  Browse Google Drive &amp; Shared Drives to select your interview date folder (e.g. 10/26 with audio recordings &amp; Meta Data document).
+                <p className="text-sm sm:text-base text-[#64748B] dark:text-[#94A3B8]! mt-2 max-w-lg mx-auto leading-relaxed">
+                  Browse Google Drive &amp; Shared Drives or drop local audio/transcript files above to start a dated fieldwork session.
                 </p>
 
                 <div className="flex items-center justify-center gap-2 mt-5">
                   <button
                     type="button"
                     onClick={handleOpenGoogleDrive}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-full bg-[#528BCA] hover:bg-[#4178B6] text-white shadow-xs cursor-pointer transition-all whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-full bg-[#528BCA] hover:bg-[#4178B6] text-white cursor-pointer transition-colors whitespace-nowrap"
                   >
-                    <HardDrive className="w-4 h-4" />
+                    <HardDrive className="w-4 h-4" aria-hidden="true" />
                     Import from Google Drive / Shared Drives
                   </button>
                 </div>
@@ -1311,7 +1305,8 @@ export default function App() {
             onDeleteRecord={handleDeleteRecord}
             safePostJson={safePostJson}
             onProceedToNext={() => setActiveModule('module4_cross')}
-            onOpenAiAssistant={() => setIsAiAssistantOpen(true)}
+            onOpenAiAssistant={() => setIsAiAssistantOpen((prev) => !prev)}
+            onSelectedRecordChange={setActiveStep3RecordId}
           />
         )}
 
@@ -1324,11 +1319,14 @@ export default function App() {
             onAddRecord={handleAddRecord}
             onDeleteRecord={handleDeleteRecord}
             safePostJson={safePostJson}
-            onOpenAiAssistant={() => setIsAiAssistantOpen(true)}
+            onOpenAiAssistant={() => setIsAiAssistantOpen((prev) => !prev)}
             onOpenVersionHistory={() => setIsVersionModalOpen(true)}
             onRevertFormula={handleRevertFormulaById}
+            onCopilotContextChange={setStep4CopilotContext}
           />
         )}
+          </BentoTabPanel>
+        </AnimatePresence>
       </main>
 
       {/* In-App AI Assistant Drawer */}
@@ -1336,6 +1334,11 @@ export default function App() {
         records={records}
         isOpen={isAiAssistantOpen}
         onClose={() => setIsAiAssistantOpen(false)}
+        activeModule={activeModule}
+        initialRecordId={activeStep3RecordId}
+        step4Context={step4CopilotContext}
+        onUpdateRecord={handleUpdateRecord}
+        onBatchUpdateRecords={handleBatchUpdateRecords}
         safePostJson={safePostJson}
         onAddFormula={handleAddFormulaFromAi}
         onRevertFormula={handleRevertFormulaById}

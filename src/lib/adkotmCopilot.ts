@@ -876,12 +876,12 @@ function getEffectiveCode(item?: ADKOTMFieldItem): string | null {
  * completely ungrouped while aggregating strictly for Step 4 Cross-Analysis & Exports.
  */
 const CHILD_ONLY_DESCRIPTOR_RE =
-  /^(?:(?:a|the|my|one|two|three|\d+)\s+)?(?:(?:already\s+)?grown[- ]?up\s+)?(?:(?:young|small|little|older|eldest|youngest|primary|toddler|school[- ]?age)\s+)?(?:boy|boys|girl|girls|son|sons|daughter|daughters|child|children|kid|kids|toddler|toddlers|baby|babies|infant|teen|teenager|already\s+grown\s+up|\d+\s*(?:yo|y\.?o\.?|years?\s*old|months?\s*old)(?:\s+(?:boy|girl|son|daughter|child|kid))?)(?:\s*(?:,|and|&)\s*(?:\d+\s*(?:yo|y\.?o\.?|years?\s*old)\s*)?(?:boy|girl|son|daughter|child|kid)s?)*$/i;
+  /^(?:(?:a|the|my|one|two|three|\d+)\s+)?(?:(?:already\s+)?grown[- ]?up\s+)?(?:(?:young|small|little|big|grown|older|eldest|youngest|primary|secondary|preschool|kindergarten|teenage|toddler|school[- ]?age)\s+)?(?:boy|boys|girl|girls|son|sons|daughter|daughters|child|children|kid|kids|toddler|toddlers|baby|babies|infant|teen|teenager|already\s+grown\s+up|\d+\s*(?:yo|y\.?o\.?|years?\s*old|months?\s*old)(?:\s+(?:boy|girl|son|daughter|child|kid))?)(?:\s*(?:,|and|&)\s*(?:\d+\s*(?:yo|y\.?o\.?|years?\s*old)\s*)?(?:boy|girl|son|daughter|child|kid)s?)*$/i;
 
 export function isChildDescriptorNotParticipantRole(val: string | null | undefined): boolean {
   const clean = String(val || '').trim();
   if (!clean) return false;
-  if (/\b(mum|mummy|mom|mother|mama|dad|daddy|father|papa|parent|grandparent|grandma|grandpa|elderly|guardian|self[- ]?consumer)\b/i.test(clean)) {
+  if (/\b(mum|mummy|mummies|mom|mother|mama|dad|daddy|father|papa|parent|grandparent|grandma|grandpa|elderly|guardian|self[- ]?consumer)\b/i.test(clean)) {
     return false;
   }
   return CHILD_ONLY_DESCRIPTOR_RE.test(clean);
@@ -891,10 +891,10 @@ export function normalizeParticipantRoleToFR(role: ParticipantRoleValue | string
   const clean = String(role || '').trim();
   if (!clean || isChildDescriptorNotParticipantRole(clean)) return null;
   if (clean === 'Parent (Unspecified Gender)') return 'Parent';
-  if (/^(mum|mummy|mom|mother|mama)$/i.test(clean)) return 'Mum';
-  if (/^(dad|daddy|father|papa)$/i.test(clean)) return 'Dad';
+  if (/^(mum|mums|mummy|mummies|mom|moms|mother|mothers|mama|mummy\s+with\s+kids?)$/i.test(clean)) return 'Mum';
+  if (/^(dad|dads|daddy|father|fathers|papa|dad\s*\/\s*father)$/i.test(clean)) return 'Dad';
   if (/^(parent|parents|parent \(unspecified gender\))$/i.test(clean)) return 'Parent';
-  if (/^(grandparent|grandma|grandpa|grandmother|grandfather)$/i.test(clean)) return 'Grandparent';
+  if (/^(grandparent|grandparents|grandma|grandpa|grandmother|grandfather|elderly)$/i.test(clean)) return 'Grandparent';
   if (/^guardian$/i.test(clean)) return 'Guardian';
   if (/^(adult self-consumer|self|self-consumer|adult)$/i.test(clean)) return 'Adult Self-Consumer';
   return clean;

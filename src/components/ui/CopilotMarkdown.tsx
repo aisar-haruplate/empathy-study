@@ -240,7 +240,7 @@ export const CopilotMarkdown: React.FC<CopilotMarkdownProps> = ({ content, class
                       key={`${key}-c-${rIdx}-${cIdx}`}
                       className="px-3 py-2 text-[#334155] dark:text-[#CBD5E1]! align-top leading-snug"
                     >
-                      {renderInline(row[cIdx] || '—', `${key}-c-${rIdx}-${cIdx}`)}
+                      {renderInline(row[cIdx] || '-', `${key}-c-${rIdx}-${cIdx}`)}
                     </td>
                   ))}
                 </tr>

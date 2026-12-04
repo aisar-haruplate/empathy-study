@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   History,
@@ -21,6 +21,18 @@ export const VersionControlModal: React.FC<VersionControlModalProps> = ({
   history,
   onRevert,
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const activeChanges = history.filter((h) => !h.reverted);
@@ -48,9 +60,9 @@ export const VersionControlModal: React.FC<VersionControlModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white dark:bg-[#14161B]! border border-slate-900/[0.08] dark:border-white/[0.1]! rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#E2E6E4] bg-[#F2F5F3] flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 border-b border-slate-900/[0.08] dark:border-white/[0.08]! bg-[#F5F4EF] dark:bg-white/[0.03]! flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-2xl bg-[#EEF4FB] border border-[#528BCA]/35 text-[#528BCA] flex items-center justify-center shadow-2xs shrink-0">
               <History className="w-4 h-4" />

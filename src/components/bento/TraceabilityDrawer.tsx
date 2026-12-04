@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowUpRight, Calculator, FileAudio, Filter, Quote, X } from 'lucide-react';
 import type { TraceableBreakdownItem } from '../../lib/decodeAnalytics';
 import { ADKOTM_COLORS } from '../../lib/adkotmColors';
@@ -42,7 +43,7 @@ export const TraceabilityDrawer: React.FC<TraceabilityDrawerProps> = ({
 
   const uniqueMatchedCount = new Set(item.contributors.map((c) => c.recordId)).size;
 
-  return (
+  const drawerNode = (
     <div
       className="fixed inset-0 z-50 flex justify-end"
       role="dialog"
@@ -54,13 +55,16 @@ export const TraceabilityDrawer: React.FC<TraceabilityDrawerProps> = ({
         type="button"
         aria-label="Close traceability drawer"
         onClick={onClose}
-        className="fixed inset-0 bg-[#292524]/35 backdrop-blur-[1px] transition-opacity cursor-pointer"
+        className="fixed inset-0 bg-slate-950/25 dark:bg-black/55 backdrop-blur-[2px] transition-opacity cursor-pointer"
       />
 
       {/* Right Slide-Over Panel */}
-      <aside className="relative z-10 w-full max-w-xl bg-[#FDFCF8] border-l border-[#EAE6DF] rounded-l-3xl shadow-2xl flex flex-col h-full overflow-hidden">
+      <aside
+        style={{ contain: 'layout style' }}
+        className="relative z-10 w-full max-w-xl bg-[#FDFCF8] dark:bg-[#0a0a0c]! border-l border-slate-900/[0.08] dark:border-white/[0.08]! sm:rounded-l-2xl shadow-2xl flex flex-col h-dvh overflow-hidden overscroll-contain"
+      >
         {/* Header */}
-        <div className="bg-white border-b border-[#EAE6DF] px-5 py-4 space-y-3">
+        <div className="bg-white dark:bg-[#14161B]! border-b border-slate-900/[0.08] dark:border-white/[0.08]! px-5 py-4 space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
@@ -206,4 +210,6 @@ export const TraceabilityDrawer: React.FC<TraceabilityDrawerProps> = ({
       </aside>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(drawerNode, document.body) : drawerNode;
 };

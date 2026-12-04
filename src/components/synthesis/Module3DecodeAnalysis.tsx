@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import {
   Sparkles,
   CheckCircle2,
@@ -29,6 +30,7 @@ import { exportStep3DocxReport, exportStep3PdfReport } from '../../lib/documentE
 import { StepExportPillBar } from '../ui/StepExportPillBar';
 import { SlidingPillTabs } from '../ui/SlidingPillTabs';
 import { useSlidingTabIndicator } from '../ui/useSlidingTabIndicator';
+import { BentoTabPanel, GlassShimmerCard } from '../ui/BentoMotion';
 import { loadCustomCodingRules } from '../../lib/adkotmUtils';
 import { isAnalysisEligibleRecord } from '../../lib/recordEligibility';
 import { segmentTranscriptParticipants } from '../../lib/participantSegmentation';
@@ -78,6 +80,7 @@ interface Module3DecodeAnalysisProps {
   safePostJson: <T = any>(url: string, payload: any, options?: { timeoutMs?: number }) => Promise<T>;
   onProceedToNext?: () => void;
   onOpenAiAssistant?: () => void;
+  onSelectedRecordChange?: (recordId: string | null) => void;
 }
 
 export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
@@ -88,6 +91,7 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
   onDeleteRecord,
   safePostJson,
   onProceedToNext,
+  onSelectedRecordChange,
 }) => {
   // Primary Step 3 mode switch: Review Workspace (default) vs Analytics & Summary
   const [workspaceMode, setWorkspaceMode] = useState<'review' | 'analytics'>('review');
@@ -157,6 +161,10 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
       setSelectedRecordId(eligibleRecords[0].id);
     }
   }, [eligibleRecords, selectedRecordId]);
+
+  useEffect(() => {
+    onSelectedRecordChange?.(selectedRecordId);
+  }, [selectedRecordId, onSelectedRecordChange]);
 
   const filteredTableRecords = useMemo(() => {
     const filtered = verifiedRecords.filter((r) => {
@@ -380,28 +388,28 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Step 3 Top Instruction Card (matches Step 1 baseline) */}
-      <div className="border-0 bg-[#F2F5F3] dark:bg-[#222926] rounded-[32px] p-5 sm:p-7 shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
+      {/* Step 3 Top Instruction Card */}
+      <div className="glass-bento-card rounded-2xl p-5 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl border-0 bg-[#EAF1FA] text-[#528BCA] dark:bg-[#22d3ee]/10 dark:text-[#22d3ee] flex items-center justify-center shrink-0">
-              <PieIcon className="w-6 h-6" />
+            <div className="w-11 h-11 rounded-xl bg-[#EAF1FA] text-[#528BCA] dark:bg-[#528BCA]/20! dark:text-[#22d3ee]! flex items-center justify-center shrink-0">
+              <PieIcon className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
               <div className="flex items-center gap-3 flex-wrap">
-                <h2 className="font-heading text-2xl sm:text-[32px] leading-tight font-medium text-[#1C1B1F] tracking-[-0.01em]">
+                <h2 className="font-heading text-2xl sm:text-[28px] leading-tight font-semibold text-[#0F172A] dark:text-[#F8FAFC]! tracking-[-0.02em]">
                   Step 3: Decode Themes
                 </h2>
-                <span className="px-3.5 py-1 rounded-full text-xs font-medium text-[#133830] bg-[#DDF3ED] tabular-nums whitespace-nowrap">
+                <span className="px-3 py-1 rounded-full text-xs font-semibold text-[#065F46] bg-[#DDF3ED] dark:bg-[#10B981]/15! dark:text-[#6EE7B7]! tabular-nums whitespace-nowrap">
                   {verifiedRecords.length} of {eligibleRecords.length} Human Verified
                 </span>
                 {pendingReviewCount > 0 && (
-                  <span className="px-3.5 py-1 rounded-full text-xs font-medium tabular-nums bg-[#FDF3C7] text-[#735907] whitespace-nowrap">
+                  <span className="px-3 py-1 rounded-full text-xs font-semibold tabular-nums bg-[#FDF3C7] dark:bg-[#FACC15]/15! text-[#735907] dark:text-[#FDE047]! whitespace-nowrap">
                     {pendingReviewCount} Needs Review
                   </span>
                 )}
               </div>
-              <p className="text-base text-[#444846] mt-1.5 max-w-2xl leading-relaxed">
+              <p className="text-sm sm:text-base text-[#64748B] dark:text-[#94A3B8]! mt-1.5 max-w-2xl leading-relaxed">
                 AI stages ADKOTM drafts with verbatim quotes for your review. Only Human Verified interviews feed into Analytics &amp; Step 4 Cross-Analysis.
               </p>
             </div>
@@ -432,19 +440,19 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
 
       {/* Step 3 Completion Status Card */}
       {eligibleRecords.length > 0 && verifiedRecords.length === eligibleRecords.length && !isBatchDecoding && (
-        <div className="border-0 bg-[#DDF3ED] rounded-[32px] p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]">
+        <div className="bg-[#DDF3ED] dark:bg-[#10B981]/14! border border-[#10B981]/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-full bg-[#4FA896] text-white flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-[#10B981] text-white flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <div className="text-xl font-heading font-medium text-[#133830] flex items-center gap-2 flex-wrap">
+              <div className="text-lg font-heading font-semibold text-[#065F46] dark:text-[#6EE7B7]! flex items-center gap-2 flex-wrap">
                 <span>Step 3 Complete</span>
-                <span className="text-xs font-medium px-3 py-0.5 rounded-full bg-[#96D6C7]/60 text-[#133830] tabular-nums">
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white/60 dark:bg-[#10B981]/20! text-[#065F46] dark:text-[#A7F3D0]! tabular-nums whitespace-nowrap">
                   All {verifiedRecords.length} Interviews Human Verified
                 </span>
               </div>
-              <p className="text-base text-[#133830]/90 mt-1 leading-relaxed">
+              <p className="text-sm text-[#065F46]/90 dark:text-[#94A3B8]! mt-1 leading-relaxed">
                 Every interview has been verified and synced into Analytics &amp; Step 4 Cross-Analysis.
               </p>
             </div>
@@ -493,31 +501,47 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
         />
       </div>
 
-      {/* VIEW 1: SPLIT-SCREEN HUMAN-IN-THE-LOOP REVIEW WORKSPACE */}
-      {workspaceMode === 'review' && (
-        <Step3ReviewWorkspace
-          records={eligibleRecords}
-          selectedRecordId={selectedRecordId}
-          onSelectRecord={setSelectedRecordId}
-          onUpdateRecord={onUpdateRecord}
-          onDecodeSingle={handleDecodeSingle}
-          onDecodeAll={handleDecodeAll}
-          isBatchDecoding={isBatchDecoding}
-          decodingId={decodingId}
-          safePostJson={safePostJson}
-          onOpenAnalytics={() => setWorkspaceMode('analytics')}
-          onOpenNormalizeTags={() => setIsNormalizeModalOpen(true)}
-          normalizationProposalsCount={normalizationProposalsCount}
-          onOpenAddDecode={() => {
-            setCrudRecordToEdit(null);
-            setIsCrudModalOpen(true);
-          }}
-        />
-      )}
+      {/* Glassmorphic Shimmer Status Banner during Gemini Theme Decoding */}
+      <AnimatePresence>
+        {(isBatchDecoding || Boolean(decodingId)) && (
+          <GlassShimmerCard
+            compact
+            rows={2}
+            title={
+              isBatchDecoding
+                ? 'Decoding ADKOTM themes across interviews with Gemini 3.5 Flash-Lite...'
+                : 'Decoding interview themes & participant profile with Gemini 3.5 Flash-Lite...'
+            }
+            subtitle="Extracting grounded verbatim quotes for A, D, K, O, T, M & Post-Analysis Codes"
+          />
+        )}
+      </AnimatePresence>
 
-      {/* VIEW 2: ANALYTICS & SUMMARY (STRICTLY HUMAN VERIFIED RECORDS) */}
-      {workspaceMode === 'analytics' && (
-        <div className="space-y-3">
+      {/* VIEW 1 & 2: SMOOTH TRANSITION BETWEEN REVIEW WORKSPACE & ANALYTICS */}
+      <AnimatePresence mode="wait">
+        {workspaceMode === 'review' ? (
+          <BentoTabPanel panelKey="step3-review">
+            <Step3ReviewWorkspace
+              records={eligibleRecords}
+              selectedRecordId={selectedRecordId}
+              onSelectRecord={setSelectedRecordId}
+              onUpdateRecord={onUpdateRecord}
+              onDecodeSingle={handleDecodeSingle}
+              onDecodeAll={handleDecodeAll}
+              isBatchDecoding={isBatchDecoding}
+              decodingId={decodingId}
+              safePostJson={safePostJson}
+              onOpenAnalytics={() => setWorkspaceMode('analytics')}
+              onOpenNormalizeTags={() => setIsNormalizeModalOpen(true)}
+              normalizationProposalsCount={normalizationProposalsCount}
+              onOpenAddDecode={() => {
+                setCrudRecordToEdit(null);
+                setIsCrudModalOpen(true);
+              }}
+            />
+          </BentoTabPanel>
+        ) : (
+          <BentoTabPanel panelKey="step3-analytics" className="space-y-3">
           {/* Slim Action Bar Above Unified Synthesis Card */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-0.5">
             {verifiedRecords.length < eligibleRecords.length ? (
@@ -552,13 +576,13 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
           </div>
 
           {/* Unified Synthesis Card Shell with Flush Attached 4-Tab Stacked Header */}
-          <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] overflow-hidden">
+          <div className="glass-bento-card rounded-2xl overflow-hidden">
             {/* Attached Connected Rectangular Folder-Tab Bar with Gliding Bottom Underline */}
             <div
               ref={folderTabsRef}
               role="tablist"
               aria-label="Synthesis and analytics views"
-              className="relative bg-[#F2F5F3] dark:bg-white/[0.04] border-b border-[#E2E6E4] dark:border-white/[0.06] rounded-t-3xl flex items-stretch overflow-x-auto no-scrollbar"
+              className="relative bg-[#F5F4EF] dark:bg-white/[0.03]! border-b border-slate-900/[0.08] dark:border-white/[0.08]! rounded-t-2xl flex items-stretch overflow-x-auto no-scrollbar"
             >
               {folderIndicator.ready && folderIndicator.width > 0 && (
                 <span
@@ -567,9 +591,9 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
                     transform: `translate3d(${folderIndicator.left}px, 0, 0)`,
                     width: `${folderIndicator.width}px`,
                   }}
-                  className={`pointer-events-none absolute bottom-0 left-0 z-20 h-[2.5px] bg-[#1E2421] dark:bg-[#22d3ee] dark:shadow-[0_0_12px_rgba(34,211,238,0.55)] will-change-[transform,width] ${
+                  className={`pointer-events-none absolute bottom-0 left-0 z-20 h-[2.5px] bg-[#528BCA] dark:bg-[#22d3ee]! will-change-[transform,width] ${
                     folderAnimated
-                      ? 'transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                      ? 'transition-[transform,width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]'
                       : 'transition-none'
                   }`}
                 />
@@ -592,19 +616,19 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setAnalyticsTab(tab.id)}
-                    className={`group relative z-10 flex flex-col items-center justify-center gap-1.5 px-5 sm:px-7 py-3.5 min-w-[140px] flex-1 sm:flex-none whitespace-nowrap border-0 transition-colors duration-200 cursor-pointer ${
-                      idx === 0 ? 'rounded-tl-3xl' : 'rounded-none'
+                    className={`group relative z-10 flex flex-col items-center justify-center gap-1.5 px-5 sm:px-7 py-3.5 min-w-[140px] flex-1 sm:flex-none whitespace-nowrap border-0 transition-colors duration-150 cursor-pointer ${
+                      idx === 0 ? 'rounded-tl-2xl' : 'rounded-none'
                     } ${
                       isActive
-                        ? 'bg-white dark:bg-[#1A201D] text-[#1E2421] dark:text-[#F3F6F4] font-semibold'
-                        : 'bg-transparent text-[#57534E] dark:text-[#A3B0AA] font-medium hover:text-[#1E2421] dark:hover:text-[#F3F6F4] hover:bg-white/50 dark:hover:bg-[#1A201D]/50'
+                        ? 'bg-white dark:bg-[#14161B]! text-[#0F172A] dark:text-[#F8FAFC]! font-semibold'
+                        : 'bg-transparent text-[#64748B] dark:text-[#94A3B8]! font-medium hover:text-[#0F172A] dark:hover:text-[#F8FAFC]! hover:bg-white/60 dark:hover:bg-white/[0.04]!'
                     }`}
                   >
                     <Icon
                       className={`w-[18px] h-[18px] shrink-0 transition-colors ${
                         isActive
-                          ? 'text-[#528BCA]'
-                          : 'text-[#727975] dark:text-[#8E9C96] group-hover:text-[#1E2421] dark:group-hover:text-[#F3F6F4]'
+                          ? 'text-[#528BCA] dark:text-[#22d3ee]!'
+                          : 'text-[#64748B] dark:text-[#94A3B8]! group-hover:text-[#0F172A] dark:group-hover:text-[#F8FAFC]!'
                       }`}
                     />
                     <span className="font-heading text-[13px] sm:text-sm leading-none">{tab.label}</span>
@@ -633,8 +657,9 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
                   </button>
                 </div>
               ) : (
-                <>
-                  {analyticsTab === 'distribution' && (
+                <AnimatePresence mode="wait">
+                  <BentoTabPanel panelKey={`step3-tab-${analyticsTab}`}>
+                    {analyticsTab === 'distribution' && (
                     <AdkotmDistributionView
                       embedded
                       records={verifiedRecords}
@@ -844,12 +869,14 @@ export const Module3DecodeAnalysis: React.FC<Module3DecodeAnalysisProps> = ({
                       </div>
                     </div>
                   )}
-                </>
+                  </BentoTabPanel>
+                </AnimatePresence>
               )}
             </div>
           </div>
-        </div>
-      )}
+          </BentoTabPanel>
+        )}
+      </AnimatePresence>
 
       {/* Normalize Cross-Interview Tags Modal */}
       <NormalizeTagsModal

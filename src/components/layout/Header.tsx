@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import { User } from 'firebase/auth';
 import {
   CheckCircle2,
@@ -11,7 +12,6 @@ import {
   Moon,
 } from 'lucide-react';
 import { AssistantIcon } from '../AssistantIcon';
-import { SlidingPillTabs } from '../ui/SlidingPillTabs';
 import { Button } from '../ui/Button';
 import { ActiveModule } from '../../types';
 
@@ -87,7 +87,7 @@ export const Header: React.FC<HeaderProps> = ({
       id: 'module1_transcript' as ActiveModule,
       shortNumber: '1',
       shortLabel: 'Transcribe',
-      fullLabel: '1. Transcribe',
+      fullLabel: 'Step 1: Transcribe',
       icon: <FileText className="w-3.5 h-3.5" />,
       isDone: isStep1Done,
       progressText: recordCount > 0 ? `${completedTranscriptCount}/${recordCount}` : undefined,
@@ -96,7 +96,7 @@ export const Header: React.FC<HeaderProps> = ({
       id: 'module2_clean' as ActiveModule,
       shortNumber: '2',
       shortLabel: 'Clean',
-      fullLabel: '2. Clean Text',
+      fullLabel: 'Step 2: Clean Text',
       icon: <AssistantIcon className="w-3.5 h-3.5" />,
       isDone: isStep2Done,
       progressText: cleanableTotal > 0 ? `${cleanedCount}/${cleanableTotal}` : undefined,
@@ -105,7 +105,7 @@ export const Header: React.FC<HeaderProps> = ({
       id: 'module3_decode' as ActiveModule,
       shortNumber: '3',
       shortLabel: 'Decode',
-      fullLabel: '3. Decode Themes',
+      fullLabel: 'Step 3: Decode Themes',
       icon: <PieChart className="w-3.5 h-3.5" />,
       isDone: isStep3Done,
       progressText: decodableTotal > 0 ? `${decodedCount}/${decodableTotal}` : undefined,
@@ -114,7 +114,7 @@ export const Header: React.FC<HeaderProps> = ({
       id: 'module4_cross' as ActiveModule,
       shortNumber: '4',
       shortLabel: 'Cross',
-      fullLabel: '4. Cross-Analysis',
+      fullLabel: 'Step 4: Cross-Analysis',
       icon: <GitCompare className="w-3.5 h-3.5" />,
       isDone: isStep4Done,
       progressText: isStep4Done ? 'Ready' : undefined,
@@ -122,34 +122,112 @@ export const Header: React.FC<HeaderProps> = ({
   ];
 
   return (
-    <header className="border-b border-[#D5DDD8]/70 bg-[#FDFCF8]/90 backdrop-blur-md sticky top-0 z-30 w-full max-w-full">
-      <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 py-2.5">
-        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 xl:gap-3 w-full">
-          {/* Left: Brand Identity + Sun/Moon Theme Toggle */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 min-w-0">
+    <header className="sticky top-0 z-30 w-full max-w-full px-3 sm:px-5 pt-2.5 pb-1.5 pointer-events-none">
+      <div className="pointer-events-auto w-full max-w-[1440px] mx-auto rounded-2xl min-[1380px]:rounded-full glass-chrome-surface px-3.5 sm:px-4 py-2">
+        <div className="flex flex-wrap min-[1380px]:flex-nowrap items-center justify-between gap-2.5 min-[1380px]:gap-3 w-full">
+          {/* Left: HaruPlate Brand Identity */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <div
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border-0 bg-[#EAF1FA] text-[#528BCA] dark:bg-[#22d3ee]/10 dark:text-[#22d3ee] flex items-center justify-center shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-[#528BCA]/20 bg-[#EAF1FA] text-[#528BCA] dark:bg-[#528BCA]/20! dark:text-[#22d3ee]! flex items-center justify-center shrink-0"
               aria-hidden="true"
             >
-              <HeartHandshake className="w-6 h-6" strokeWidth={1.85} />
+              <HeartHandshake className="w-5 h-5" strokeWidth={1.85} />
             </div>
-            <div className="min-w-0">
+            <div className="shrink-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-sm sm:text-base font-bold text-[#292524] tracking-[-0.02em] leading-none truncate">
-                  <span className="sm:hidden">Empathy Study</span>
-                  <span className="hidden sm:inline">Empathy Study</span>
+                <h1 className="text-sm sm:text-base font-bold text-[#0F172A] dark:text-[#F8FAFC]! tracking-[-0.02em] leading-tight whitespace-nowrap">
+                  Empathy Study
                 </h1>
-                <span className="hidden xl:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F7F5F0] text-[#57534E] border border-[#EAE6DF]">
+                <span className="hidden sm:inline-flex min-[1380px]:hidden 2xl:inline-flex items-center px-2 py-0.5 shrink-0 whitespace-nowrap rounded-md text-[10px] font-semibold bg-[#EAF1FA] dark:bg-[#528BCA]/20! text-[#234B78] dark:text-[#93C5FD]! border border-[#528BCA]/20">
                   ADKOTM Studio
                 </span>
               </div>
-              <p className="hidden sm:block font-hand text-[17px] leading-none text-[#78716C] mt-0.5">
+              <p className="hidden sm:block font-hand text-[17px] leading-[1.2] text-[#64748B] dark:text-[#94A3B8]! whitespace-nowrap mt-0.5">
                 family habits, decoded into better food
               </p>
             </div>
+          </div>
 
-            <div className="h-6 w-px bg-[#E2E6E4] dark:bg-[#2A332F] shrink-0" aria-hidden="true" />
+          {/* Center: Floating Pill Step Navigation with Framer Motion layoutId="activeStepPill" */}
+          <div className="order-3 min-[1380px]:order-2 w-full min-[1380px]:w-auto flex justify-start sm:justify-center min-w-0 max-w-full overflow-x-auto no-scrollbar">
+            <nav
+              aria-label="Workflow Steps"
+              role="tablist"
+              className="relative inline-flex items-center gap-1 p-1 rounded-full bg-[#F5F4EF] dark:bg-white/[0.04]! border border-slate-900/[0.08] dark:border-white/[0.08]! w-max"
+            >
+              {steps.map((step) => {
+                const isActive = activeModule === step.id;
+                return (
+                  <button
+                    key={step.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    title={`${step.fullLabel}${step.isDone ? ' (Completed)' : ''}`}
+                    onClick={() => onSelectModule(step.id)}
+                    className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full text-xs 2xl:text-[13px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 ${
+                      isActive
+                        ? 'text-white font-semibold'
+                        : 'text-[#64748B] dark:text-[#94A3B8]! hover:text-[#0F172A] dark:hover:text-[#F8FAFC]!'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="activeStepPill"
+                        transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                        aria-hidden="true"
+                        className="absolute inset-0 -z-10 rounded-full bg-[#528BCA] shadow-[0_2px_10px_-2px_rgba(82,139,202,0.45)]"
+                      />
+                    )}
 
+                    <span
+                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] shrink-0 font-semibold tabular-nums transition-colors duration-200 ${
+                        step.isDone
+                          ? isActive
+                            ? 'bg-white/25 text-white'
+                            : 'bg-[#10B981]/15 text-[#047857] dark:text-[#34D399]!'
+                          : isActive
+                          ? 'bg-white/20 text-white'
+                          : 'bg-slate-900/[0.06] dark:bg-white/[0.08]! text-[#475569] dark:text-[#94A3B8]!'
+                      }`}
+                    >
+                      {step.isDone ? <CheckCircle2 className="w-3.5 h-3.5" /> : step.shortNumber}
+                    </span>
+
+                    <span className="tracking-[-0.01em] whitespace-nowrap">
+                      <span className="lg:hidden">{step.shortLabel}</span>
+                      <span className="hidden lg:inline">{step.fullLabel}</span>
+                    </span>
+
+                    {step.isDone ? (
+                      <span
+                        className={`text-[10px] font-semibold px-1.5 py-0.2 rounded-full shrink-0 transition-colors duration-200 ${
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : 'bg-[#10B981]/15 text-[#047857] dark:text-[#34D399]!'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                    ) : step.progressText ? (
+                      <span
+                        className={`text-[10px] font-medium px-1.5 py-0.2 rounded-full shrink-0 hidden md:inline-block tabular-nums transition-colors duration-200 ${
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : 'bg-slate-900/[0.06] dark:bg-white/[0.08]! text-[#475569] dark:text-[#94A3B8]!'
+                        }`}
+                      >
+                        {step.progressText}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* Right: Animated Light/Dark Switch + Version History + AI Copilot */}
+          <div className="order-2 min-[1380px]:order-3 flex items-center gap-2 shrink-0">
             <button
               type="button"
               role="switch"
@@ -157,110 +235,38 @@ export const Header: React.FC<HeaderProps> = ({
               aria-label="Toggle light and dark mode"
               title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               onClick={() => setIsDark((prev) => !prev)}
-              className="relative inline-flex items-center rounded-full p-1 border-0 outline-none focus-visible:ring-2 focus-visible:ring-[#528BCA]/40 bg-[#F2F5F3] shadow-[0_1px_4px_rgba(30,36,33,0.06)] dark:bg-white/[0.06]! dark:border-0! dark:shadow-[0_2px_10px_rgba(0,0,0,0.35)] cursor-pointer shrink-0"
+              className="relative inline-flex items-center rounded-full p-1 border border-slate-900/[0.08] dark:border-white/[0.1]! bg-[#F5F4EF] dark:bg-white/[0.06]! cursor-pointer shrink-0"
             >
-              <span
+              <motion.span
                 aria-hidden="true"
-                className={`pointer-events-none absolute top-1 left-1 h-7 w-7 rounded-full border-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform bg-white shadow-[0_2px_6px_rgba(30,36,33,0.12)] dark:bg-[#528BCA]/20! dark:border-0! dark:backdrop-blur-none! dark:shadow-[0_2px_8px_rgba(82,139,202,0.28)]! ${
-                  isDark ? 'translate-x-7' : 'translate-x-0'
-                }`}
+                animate={{ x: isDark ? 28 : 0 }}
+                transition={{ type: 'spring', stiffness: 460, damping: 30 }}
+                className="pointer-events-none absolute top-1 left-1 h-7 w-7 rounded-full bg-white shadow-[0_1px_4px_rgba(15,23,42,0.14)] dark:bg-[#528BCA]/28! dark:shadow-none!"
               />
               <span
-                className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center transition-colors duration-200 ${
-                  !isDark
-                    ? 'text-[#E5B822]'
-                    : 'text-[#8A9690] dark:text-[#64748B]!'
+                className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center transition-colors duration-150 ${
+                  !isDark ? 'text-[#B45309]' : 'text-[#94A3B8]'
                 }`}
               >
-                <Sun className="w-4 h-4" />
+                <Sun className="w-4 h-4" aria-hidden="true" />
               </span>
               <span
-                className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center transition-colors duration-200 ${
-                  isDark
-                    ? 'text-[#528BCA] dark:text-[#528BCA]!'
-                    : 'text-[#8A9690]'
+                className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center transition-colors duration-150 ${
+                  isDark ? 'text-[#22d3ee]' : 'text-[#64748B]'
                 }`}
               >
-                <Moon className="w-4 h-4" />
+                <Moon className="w-4 h-4" aria-hidden="true" />
               </span>
             </button>
-          </div>
 
-          {/* Center: Material You Gliding 4-Step Pill Stepper (horizontally scrollable on mobile/tablet) */}
-          <div className="order-3 xl:order-2 w-full xl:w-auto overflow-x-auto no-scrollbar -mx-1 px-1">
-            <SlidingPillTabs
-              as="nav"
-              ariaLabel="Workflow Steps"
-              size="md"
-              value={activeModule}
-              onChange={onSelectModule}
-              className="w-max min-w-full sm:w-auto"
-              tabClassName="px-3 lg:px-3 xl:px-3.5 min-h-[40px] sm:min-h-[36px]"
-              items={steps.map((step) => {
-                const isActive = activeModule === step.id;
-                return {
-                  value: step.id,
-                  title: `${step.fullLabel}${step.isDone ? ' (Completed)' : ''}`,
-                  label: (
-                    <>
-                      <span
-                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] shrink-0 font-medium tabular-nums transition-colors duration-200 ${
-                          step.isDone
-                            ? isActive
-                              ? 'bg-white/25 text-white'
-                              : 'bg-[#DDF3ED] dark:bg-[#4ade80]/15 text-[#133830] dark:text-[#4ade80]'
-                            : isActive
-                            ? 'bg-white/20 text-white'
-                            : 'bg-[#E7ECE9] dark:bg-white/[0.06] text-[#444846] dark:text-[#94A3B8]'
-                        }`}
-                      >
-                        {step.isDone ? <CheckCircle2 className="w-3.5 h-3.5" /> : step.shortNumber}
-                      </span>
-
-                      {/* Adaptive Text Label for Mobile vs Tablet vs Desktop */}
-                      <span className="text-xs xl:text-sm tracking-[-0.01em] whitespace-nowrap">
-                        <span className="lg:hidden">{step.shortLabel}</span>
-                        <span className="hidden lg:inline">{step.fullLabel}</span>
-                      </span>
-
-                      {step.isDone ? (
-                        <span
-                          className={`text-[10px] font-semibold px-1.5 py-0.2 rounded-full shrink-0 transition-colors duration-200 ${
-                            isActive
-                              ? 'bg-white/20 text-white'
-                              : 'bg-[#DDF3ED] dark:bg-[#4ade80]/15 text-[#133830] dark:text-[#4ade80]'
-                          }`}
-                        >
-                          ✓
-                        </span>
-                      ) : step.progressText ? (
-                        <span
-                          className={`text-[10px] font-medium px-1.5 py-0.2 rounded-full shrink-0 hidden md:inline-block tabular-nums transition-colors duration-200 ${
-                            isActive
-                              ? 'bg-white/20 text-white'
-                              : 'bg-[#E7ECE9] dark:bg-white/[0.06] text-[#444846] dark:text-[#94A3B8]'
-                          }`}
-                        >
-                          {step.progressText}
-                        </span>
-                      ) : null}
-                    </>
-                  ),
-                };
-              })}
-            />
-          </div>
-
-          {/* Right: Actions (Version History & AI Copilot) */}
-          <div className="order-2 xl:order-3 flex items-center gap-2 shrink-0">
             <Button
               variant="secondary"
               size="md"
               onClick={onOpenVersionHistory}
               title="Audit and revert any changes or charts created by the AI Assistant"
-              className="shrink-0 min-h-[44px] sm:min-h-[40px]"
+              className="shrink-0 min-h-[40px]"
             >
-              <History className="w-4 h-4 text-[#528BCA] shrink-0" />
+              <History className="w-4 h-4 text-[#528BCA] dark:text-[#22d3ee]! shrink-0" aria-hidden="true" />
               <span className="hidden md:inline">History</span>
               {activeVersionCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full text-[11px] font-semibold bg-[#FDF3C7] text-[#3B2E00] tabular-nums">
@@ -271,11 +277,11 @@ export const Header: React.FC<HeaderProps> = ({
 
             {onOpenAiAssistant && (
               <Button
-                variant="mint"
+                variant="primary"
                 size="md"
                 onClick={onOpenAiAssistant}
                 title="AI Analytics Copilot - Ask questions, create charts & formulas"
-                className="shrink-0 min-h-[44px] sm:min-h-[40px]"
+                className="shrink-0 min-h-[40px] bg-[#528BCA] hover:bg-[#4178B6] border-0"
               >
                 <AssistantIcon className="w-4 h-4 shrink-0" />
                 <span className="font-semibold">AI</span>

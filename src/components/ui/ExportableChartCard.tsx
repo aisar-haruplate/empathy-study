@@ -75,7 +75,7 @@ export const ChartExportActions: React.FC<ChartExportActionsProps> = ({
           copyState === 'copied'
             ? 'Copied!'
             : copyState === 'fallback'
-            ? 'Clipboard blocked — saved PNG instead'
+            ? 'Clipboard blocked; saved PNG instead'
             : 'Copy chart image to clipboard'
         }
         aria-label="Copy chart image to clipboard"

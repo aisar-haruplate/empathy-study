@@ -1,0 +1,8 @@
+{
+  "name": "antislop",
+  "displayName": "Anti-Slop",
+  "version": "4.0.1",
+  "description": "Rulebook and 7 specialized skills that stop generic AI slop in UI, copywriting, accessibility, mobile layouts, pixel clones, and code comments.",
+  "homepage": "https://antislop.ai.id",
+  "repository": "https://github.com/miqdadbadjuber/anti-slop"
+}

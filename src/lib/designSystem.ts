@@ -6,10 +6,10 @@ import { ADKOTM_COLORS } from './adkotmColors';
  * Borderless + subtle soft-shadow hierarchy across Light & Dark Mode.
  */
 export const CARD_ELEVATED =
-  'border-0 bg-white dark:bg-[#1A201D] shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]';
+  'glass-bento-card rounded-2xl';
 
 export const CARD_TONAL =
-  'border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)]';
+  'bg-[#F5F4EF] dark:bg-white/[0.04] border border-slate-900/[0.08] dark:border-white/[0.08] rounded-2xl';
 
 export interface AdkotmDimensionMeta {
   full: string;

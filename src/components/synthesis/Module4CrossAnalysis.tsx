@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import {
   Plus,
   Trash2,
@@ -20,6 +21,7 @@ import {
   CheckCircle2,
   GitCompare,
   Loader2,
+  Send,
 } from 'lucide-react';
 import { AssistantIcon } from '../AssistantIcon';
 import { SlidingPillTabs } from '../ui/SlidingPillTabs';
@@ -52,8 +54,15 @@ import { EmpathyMapTreeView } from './EmpathyMapTreeView';
 import { Step4SentimentTab } from './Step4SentimentTab';
 import {
   buildHeuristicPolarityMap,
+  computeStep4PolarityAnalytics,
   extractVerifiedStatements,
 } from '../../lib/step4Sentiment';
+import {
+  AnimatedCounter,
+  AnimatedStatCard,
+  BentoStaggerContainer,
+  BentoTabPanel,
+} from '../ui/BentoMotion';
 import type { TraceableBreakdownItem } from '../../lib/decodeAnalytics';
 import {
   ADKOTM_DIMENSION_META as DIMENSION_BADGE_COLORS,
@@ -65,6 +74,7 @@ import {
   exportStep4ChartsZipWithEmpathyMaps,
   exportStep4DocxWithEmpathyMaps,
   exportStep4PdfWithEmpathyMaps,
+  exportStep4RdStudioJson,
   exportStep4SheetsWithEmpathyMaps,
 } from '../../lib/step4Export';
 import { StepExportPillBar } from '../ui/StepExportPillBar';
@@ -81,6 +91,7 @@ interface Module4CrossAnalysisProps {
   onOpenAiAssistant?: () => void;
   onOpenVersionHistory?: () => void;
   onRevertFormula?: (formulaId: string) => void;
+  onCopilotContextChange?: (ctx: import('../../types').CopilotStep4Context) => void;
 }
 
 const INITIAL_SLICERS: CrossAnalysisSlicerState = {
@@ -119,6 +130,7 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
   safePostJson,
   onOpenAiAssistant,
   onOpenVersionHistory,
+  onCopilotContextChange,
 }) => {
   // Formula CRUD State (persisted & synced via localStorage)
   const [formulas, setFormulas] = useState<CrossAnalysisFormula[]>(loadSavedFormulas);
@@ -164,6 +176,8 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [step4View, setStep4View] = useState<'sentiment' | 'matrix' | 'empathy_map'>('sentiment');
   const [isExportingBannerPdf, setIsExportingBannerPdf] = useState(false);
+  const [isSendingToRdStudio, setIsSendingToRdStudio] = useState(false);
+  const [rdStudioNotice, setRdStudioNotice] = useState<string | null>(null);
 
   // Session-cached batched Gemini Polarity Map + persisted inline manual overrides
   const [aiPolarityCache, setAiPolarityCache] = useState<StatementPolarityMap>(() => {
@@ -331,6 +345,25 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
     () => engine.filterRows(allComputedRows, slicers),
     [engine, allComputedRows, slicers]
   );
+
+  // Sync live Step 4 tab, slicers, active formula & polarity map into the global AI Copilot drawer
+  useEffect(() => {
+    if (!onCopilotContextChange) return;
+    onCopilotContextChange({
+      activeTab: step4View,
+      slicers: {
+        tier: slicers.tier,
+        FR: slicers.FR,
+        IL: slicers.IL,
+        AW: slicers.AW,
+        PP: slicers.PP,
+        search: slicers.search,
+      },
+      filteredRecordIds: filteredRows.map((r) => r.record.id),
+      activeFormula,
+      polarityMap,
+    });
+  }, [onCopilotContextChange, step4View, slicers, filteredRows, activeFormula, polarityMap]);
 
   // Selected row for Source Evidence Drawer
   const activeEvidenceRow = useMemo(
@@ -598,15 +631,15 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
     setOverrideRow(null);
   };
 
-  // Build export-ready records synced with current formula scores/tiers
+  // Build export-ready records synced with active slicer-filtered verified rows & formula scores/tiers
   const getExportSyncedRecords = (): InterviewRecord[] => {
     const spendingFormula =
       formulas.find((f) => f.id === 'spending_power') || DEFAULT_CROSS_ANALYSIS_FORMULAS[0];
 
-    return eligibleRecords.map((rec) => {
-      const activeRow = allComputedRows.find((r) => r.record.id === rec.id);
+    return filteredRows.map((activeRow) => {
+      const rec = activeRow.record;
       const spRow =
-        activeFormula.id === 'spending_power' && activeRow
+        activeFormula.id === 'spending_power'
           ? activeRow
           : engine.evaluateRecord(rec, spendingFormula);
 
@@ -615,11 +648,24 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
         spendingPower: engine.toSpendingPowerAnalysis(spRow),
         crossAnalysisEvaluations: {
           ...(rec.crossAnalysisEvaluations || {}),
-          ...(activeRow ? { [activeFormula.id]: activeRow.evaluation } : {}),
+          [activeFormula.id]: activeRow.evaluation,
         },
       };
     });
   };
+
+  const buildExportSlicersMeta = () => ({
+    tier: slicers.tier,
+    FR: slicers.FR,
+    IL: slicers.IL,
+    AW: slicers.AW,
+    PP: slicers.PP,
+    hideNulls: slicers.hideNulls,
+    search: slicers.search,
+    activeFilterCount,
+    totalVerifiedPoolCount: eligibleRecords.length,
+    exportedVerifiedCount: filteredRows.length,
+  });
 
   const handleExportPDF = async () => {
     if (isExportingBannerPdf) return;
@@ -629,104 +675,283 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
         getExportSyncedRecords(),
         formulas,
         activeFormula,
-        polarityMap
+        polarityMap,
+        buildExportSlicersMeta()
       );
+      setRdStudioNotice('Downloaded HaruPlate R&D Product Brief (.pdf)');
+      window.setTimeout(() => setRdStudioNotice(null), 4000);
+    } catch (err: any) {
+      console.error('[Step 4 PDF Export Error]:', err);
+      setRdStudioNotice(`Export error: ${err?.message || 'Failed to generate PDF report.'}`);
+      window.setTimeout(() => setRdStudioNotice(null), 5000);
     } finally {
       setIsExportingBannerPdf(false);
     }
   };
 
+  const handleSendToRdStudio = async (): Promise<string> => {
+    if (isSendingToRdStudio) return 'Exporting...';
+    setIsSendingToRdStudio(true);
+    try {
+      const result = await exportStep4RdStudioJson(
+        getExportSyncedRecords(),
+        formulas,
+        activeFormula,
+        polarityMap,
+        buildExportSlicersMeta()
+      );
+      const msg = result.postedToStudio
+        ? 'Downloaded haruplate-rd-study.json & sent to R&D Studio'
+        : result.studioError
+        ? 'Downloaded haruplate-rd-study.json (R&D Studio endpoint offline)'
+        : 'Downloaded haruplate-rd-study.json (haruplate-rd-v1)';
+      setRdStudioNotice(msg);
+      window.setTimeout(() => setRdStudioNotice(null), 4500);
+      return msg;
+    } catch (err: any) {
+      const errMsg = `Export error: ${err?.message || 'Failed to generate R&D Studio JSON.'}`;
+      setRdStudioNotice(errMsg);
+      window.setTimeout(() => setRdStudioNotice(null), 5000);
+      throw err;
+    } finally {
+      setIsSendingToRdStudio(false);
+    }
+  };
+
+  const filteredAvgScore = useMemo(() => {
+    const scored = filteredRows.filter((r) => typeof r.evaluation.score === 'number');
+    if (scored.length === 0) return null;
+    return Math.round(
+      scored.reduce((s, r) => s + (r.evaluation.score ?? 0), 0) / scored.length
+    );
+  }, [filteredRows]);
+
+  const heroPolaritySummary = useMemo(
+    () => computeStep4PolarityAnalytics(filteredRows.map((r) => r.record), polarityMap),
+    [filteredRows, polarityMap]
+  );
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      {/* Step 4 Top Synthesis Hero Card (Clean & Focused Across All 3 Tabs) */}
-      <div className="bg-[#F2F5F3] dark:bg-[#161B19] rounded-[32px] p-5 sm:p-7 shadow-sm space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="w-12 h-12 rounded-2xl border-0 bg-[#EAF1FA] text-[#528BCA] dark:bg-[#22d3ee]/10 dark:text-[#22d3ee] flex items-center justify-center shrink-0">
-              <GitCompare className="w-6 h-6" />
+    <div className="space-y-6">
+      {/* Step 4 Split Hero Card (Cornflower Blue Brand Highlight + Live Synthesis Panel) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Left Highlight Card: HaruPlate #528BCA Brand Surface */}
+        <div className="lg:col-span-7 relative overflow-hidden rounded-2xl bento-hero-gradient p-6 sm:p-7 text-white flex flex-col justify-between gap-5">
+          <div className="relative z-10 space-y-3">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+                  <GitCompare className="w-5 h-5 text-white" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="font-heading text-2xl sm:text-[28px] leading-tight font-semibold tracking-[-0.02em] text-white">
+                      Step 4: Cross-Analysis
+                    </h2>
+                    <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-white/18 text-white border border-white/20 tabular-nums whitespace-nowrap">
+                      <AnimatedCounter value={eligibleRecords.length} /> Verified
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-white/90 mt-1 leading-relaxed">
+                    Synthesize verified ADKOTM interviews into Sentiment &amp; Polarity, weighted scoring models, and HaruPlate R&amp;D briefs.
+                  </p>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center gap-3 flex-wrap min-w-0">
-              <h2 className="font-heading text-2xl sm:text-[32px] leading-tight font-medium text-[#1C1B1F] dark:text-[#F8FAFC] tracking-[-0.01em] whitespace-nowrap shrink-0">
-                Step 4: Cross-Analysis
-              </h2>
-              <span className="px-3.5 py-1 rounded-full text-xs font-semibold border-0 bg-[#E8F6F2] text-[#2F7A6B] dark:bg-[#4ade80]/15! dark:text-[#4ade80]! tabular-nums whitespace-nowrap shrink-0">
-                {eligibleRecords.length} Verified
+
+            {pendingVerificationCount > 0 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-black/20 text-[#FEF3C7] border border-white/15">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                {pendingVerificationCount} pending Step 3 verification
               </span>
-              {pendingVerificationCount > 0 && (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold border-0 bg-[#FDF7E2] text-[#8F6D0A] dark:bg-[#facc15]/15! dark:text-[#facc15]! whitespace-nowrap shrink-0">
-                  <AlertCircle className="w-3.5 h-3.5" />
-                  {pendingVerificationCount} pending Step 3 verification
-                </span>
+            )}
+          </div>
+
+          <div className="relative z-10 flex flex-wrap items-end justify-between gap-4 pt-3 border-t border-white/15">
+            <div className="flex items-center gap-6">
+              <div>
+                <div className="text-[11px] uppercase tracking-wider font-semibold text-white/80">
+                  Avg Formula Score
+                </div>
+                <div className="font-heading text-3xl font-bold tracking-tight text-white tabular-nums mt-0.5">
+                  {filteredAvgScore !== null ? (
+                    <>
+                      <AnimatedCounter value={filteredAvgScore} />
+                      <span className="text-sm font-medium text-white/80"> / 100</span>
+                    </>
+                  ) : (
+                    '-'
+                  )}
+                </div>
+              </div>
+              <div className="h-9 w-px bg-white/20" aria-hidden="true" />
+              <div>
+                <div className="text-[11px] uppercase tracking-wider font-semibold text-white/80">
+                  Verified Statements
+                </div>
+                <div className="font-heading text-3xl font-bold tracking-tight text-white tabular-nums mt-0.5">
+                  <AnimatedCounter value={heroPolaritySummary.totalStatements} />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={filteredRows.length === 0 || isSendingToRdStudio}
+                onClick={() => void handleSendToRdStudio().catch(() => {})}
+                className="btn-on-brand inline-flex items-center gap-1.5 h-10 px-4 rounded-full text-xs sm:text-sm font-semibold !bg-white !text-[#0F172A] hover:!bg-[#F8FAFC] disabled:opacity-50 shadow-sm cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              >
+                {isSendingToRdStudio ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#528BCA] keep-brand-blue" />
+                ) : (
+                  <Send className="w-4 h-4 text-[#528BCA] keep-brand-blue" aria-hidden="true" />
+                )}
+                {isSendingToRdStudio ? 'Exporting...' : 'Send to R&D Studio'}
+              </button>
+              {onOpenAiAssistant && (
+                <button
+                  type="button"
+                  onClick={onOpenAiAssistant}
+                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full text-xs sm:text-sm font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                >
+                  <AssistantIcon className="w-4 h-4" />
+                  AI Copilot
+                </button>
               )}
             </div>
           </div>
+        </div>
 
-          {/* Global Synthesis Action: AI Copilot */}
-          {onOpenAiAssistant && (
-            <div className="flex items-center gap-2 shrink-0">
-              <Button
-                variant="mint"
-                size="md"
-                className="h-10 px-4 text-sm font-medium border-0"
-                onClick={onOpenAiAssistant}
-              >
-                <AssistantIcon className="w-4 h-4" />
-                AI Copilot
-              </Button>
+        {/* Right Breakdown Panel: Active Model & Live Polarity Pulse */}
+        <div className="lg:col-span-5 rounded-2xl glass-bento-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-2.5">
+            <div className="min-w-0">
+              <span className="block text-[11px] uppercase tracking-wider font-semibold text-[#528BCA] dark:text-[#22d3ee]!">
+                Live Synthesis Breakdown
+              </span>
+              <h3 className="font-heading text-base font-bold text-[#0F172A] dark:text-[#F8FAFC]! mt-0.5 leading-snug">
+                {activeFormula.name}
+              </h3>
+            </div>
+            <span className="inline-flex items-center px-2.5 py-1 text-[11px] font-mono font-medium whitespace-nowrap shrink-0 rounded-full bg-[#EAF1FA] dark:bg-[#528BCA]/20! text-[#234B78] dark:text-[#93C5FD]! border border-[#528BCA]/20">
+              {activeFormula.code}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="rounded-2xl p-3 bg-[#ECFDF5]/80 dark:bg-[#10B981]/12! border border-[#10B981]/20">
+              <div className="text-[11px] font-semibold text-[#047857] dark:text-[#34D399]! whitespace-nowrap">Positive</div>
+              <div className="font-heading text-xl font-bold text-[#0F172A] dark:text-[#F8FAFC]! mt-0.5">
+                <AnimatedCounter value={heroPolaritySummary.positivePct} suffix="%" />
+              </div>
+            </div>
+            <div className="rounded-2xl p-3 bg-slate-100/80 dark:bg-white/[0.05]! border border-slate-900/[0.06] dark:border-white/[0.08]!">
+              <div className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]! whitespace-nowrap">Neutral</div>
+              <div className="font-heading text-xl font-bold text-[#0F172A] dark:text-[#F8FAFC]! mt-0.5">
+                <AnimatedCounter value={heroPolaritySummary.neutralPct} suffix="%" />
+              </div>
+            </div>
+            <div className="rounded-2xl p-3 bg-[#FEF2F2]/80 dark:bg-[#ED5353]/12! border border-[#ED5353]/20">
+              <div className="text-[11px] font-semibold text-[#B91C1C] dark:text-[#FCA5A5]! whitespace-nowrap">Negative</div>
+              <div className="font-heading text-xl font-bold text-[#0F172A] dark:text-[#F8FAFC]! mt-0.5">
+                <AnimatedCounter value={heroPolaritySummary.negativePct} suffix="%" />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B] dark:text-[#94A3B8]! pt-2.5 border-t border-slate-900/[0.06] dark:border-white/[0.08]!">
+            <span className="whitespace-nowrap shrink-0">
+              Showing <strong className="text-[#0F172A] dark:text-[#F8FAFC]! tabular-nums">{filteredRows.length}</strong> of{' '}
+              <strong className="text-[#0F172A] dark:text-[#F8FAFC]! tabular-nums">{allComputedRows.length}</strong> verified
+            </span>
+            <span className="inline-flex items-center gap-1 font-semibold text-[#10B981] whitespace-nowrap shrink-0">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              R&amp;D Brief Ready
+            </span>
+          </div>
+
+          {rdStudioNotice && (
+            <div
+              role={rdStudioNotice.startsWith('Export error:') ? 'alert' : 'status'}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold ${
+                rdStudioNotice.startsWith('Export error:')
+                  ? 'bg-[#FEF2F2] text-[#991B1B] dark:bg-[#ED5353]/15! dark:text-[#FCA5A5]!'
+                  : 'bg-[#ECFDF5] text-[#047857] dark:bg-[#10B981]/15! dark:text-[#34D399]!'
+              }`}
+            >
+              {rdStudioNotice.startsWith('Export error:') ? (
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              )}
+              <span className="truncate">{rdStudioNotice}</span>
             </div>
           )}
         </div>
-
-        <p className="w-full max-w-none text-sm sm:text-base text-[#444846] dark:text-[#94A3B8] leading-relaxed">
-          Synthesize verified ADKOTM interviews across statement-level Sentiment &amp; Polarity, multi-dimensional Cross-Analysis scoring models, and Role-Based Empathy Maps.
-        </p>
       </div>
 
       {/* Step 4 Completion Status Card */}
       {eligibleRecords.length > 0 && (
-        <div className="bg-[#DDF3ED] rounded-[32px] p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+        <div className="bg-[#DDF3ED] dark:bg-[#10B981]/14! border border-[#10B981]/25 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-full bg-[#4FA896] text-white flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-[#10B981] text-white flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <div className="text-xl font-heading font-medium text-[#133830] flex items-center gap-2 flex-wrap">
+              <div className="text-lg font-heading font-semibold text-[#065F46] dark:text-[#6EE7B7]! flex items-center gap-2 flex-wrap">
                 <span>Step 4 Complete</span>
-                <span className="text-xs font-medium px-3 py-0.5 rounded-full bg-[#96D6C7]/60 text-[#133830] tabular-nums">
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white/60 dark:bg-[#10B981]/20! text-[#065F46] dark:text-[#A7F3D0]! tabular-nums whitespace-nowrap">
                   {eligibleRecords.length} Verified Interviews Scored · {activeFormula.name}
                 </span>
               </div>
-              <p className="text-base text-[#133830]/90 mt-1 leading-relaxed">
-                All verified interviews are scored and cross-filtered live. Export your decision dossier in CSV, Word, or PDF anytime.
+              <p className="text-sm text-[#065F46]/90 dark:text-[#94A3B8]! mt-1 leading-relaxed">
+                All verified interviews are compiled into the 6-section HaruPlate R&amp;D Product Brief. Send directly to R&amp;D Studio (.json) or export in Sheets, Word, or PDF anytime.
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={isExportingBannerPdf}
-            onClick={handleExportPDF}
-            className="md3-btn-primary inline-flex items-center gap-2 px-6 py-2.5 cursor-pointer shrink-0 whitespace-nowrap disabled:opacity-60"
-          >
-            {isExportingBannerPdf ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Printer className="w-4 h-4" />
-            )}
-            <span>{isExportingBannerPdf ? 'Exporting PDF...' : 'Export Report (PDF)'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={filteredRows.length === 0 || isSendingToRdStudio}
+              onClick={() => void handleSendToRdStudio().catch(() => {})}
+              className="md3-btn-primary inline-flex items-center gap-2 px-5 py-2.5 cursor-pointer shrink-0 whitespace-nowrap disabled:opacity-60"
+            >
+              {isSendingToRdStudio ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" aria-hidden="true" />
+              )}
+              <span>{isSendingToRdStudio ? 'Sending...' : 'Send to R&D Studio'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={isExportingBannerPdf}
+              onClick={handleExportPDF}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-white dark:bg-white/[0.08]! hover:bg-[#F8FAFC] dark:hover:bg-white/[0.14]! text-[#065F46] dark:text-[#F8FAFC]! border border-[#10B981]/20 dark:border-white/[0.1]! cursor-pointer shrink-0 whitespace-nowrap disabled:opacity-60 transition-colors"
+            >
+              {isExportingBannerPdf ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Printer className="w-4 h-4" aria-hidden="true" />
+              )}
+              <span>{isExportingBannerPdf ? 'Exporting PDF...' : 'Export Report (PDF)'}</span>
+            </button>
+          </div>
         </div>
       )}
 
       {/* Step 4 View Switcher + Export Step 4 Toolbar */}
       {eligibleRecords.length > 0 && (
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="overflow-x-auto no-scrollbar max-w-full">
+        <div className="flex flex-wrap items-center justify-between gap-3 w-full">
+          <div className="shrink-0 max-w-full overflow-x-auto no-scrollbar">
             <SlidingPillTabs
               ariaLabel="Step 4 workspace view"
               size="md"
               value={step4View}
               onChange={(val) => setStep4View(val as 'sentiment' | 'matrix' | 'empathy_map')}
+              className="w-max"
               items={[
                 { value: 'sentiment', label: 'Sentiment & Polarity' },
                 { value: 'matrix', label: 'Cross-Analysis & Decision Matrix' },
@@ -735,15 +960,18 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
             />
           </div>
 
-          <StepExportPillBar
+          <div className="flex flex-wrap items-center gap-2 max-w-full">
+            <StepExportPillBar
             label="Export Step 4"
             disabled={eligibleRecords.length === 0}
+            onExportRdStudio={handleSendToRdStudio}
             onExportSheets={() =>
               exportStep4SheetsWithEmpathyMaps(
                 getExportSyncedRecords(),
                 formulas,
                 activeFormula,
-                polarityMap
+                polarityMap,
+                buildExportSlicersMeta()
               )
             }
             onExportWord={() =>
@@ -751,7 +979,8 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                 getExportSyncedRecords(),
                 formulas,
                 activeFormula,
-                polarityMap
+                polarityMap,
+                buildExportSlicersMeta()
               )
             }
             onExportPdf={() =>
@@ -759,7 +988,8 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                 getExportSyncedRecords(),
                 formulas,
                 activeFormula,
-                polarityMap
+                polarityMap,
+                buildExportSlicersMeta()
               )
             }
             onExportChartsZip={() =>
@@ -769,7 +999,8 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                 polarityMap
               )
             }
-          />
+            />
+          </div>
         </div>
       )}
 
@@ -800,34 +1031,36 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
           )}
         </div>
       ) : step4View === 'empathy_map' ? (
-        <EmpathyMapTreeView records={eligibleRecords} />
+        <BentoTabPanel panelKey="step4-empathy-map">
+          <EmpathyMapTreeView records={eligibleRecords} />
+        </BentoTabPanel>
       ) : (
         <>
           {/* Shared Interactive Slicer Bar (live-filters both Sentiment & Polarity and Cross-Analysis tabs) */}
-          <div className="border-0 bg-[#F2F5F3] dark:bg-[#222926] rounded-3xl shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-4 space-y-3">
+          <div className="glass-bento-card rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Filter className="w-4 h-4 text-[#528BCA]" />
-                <span className="font-heading text-sm font-semibold tracking-tight text-[#1E293B]">
+              <div className="flex items-center gap-2 flex-wrap">
+                <Filter className="w-4 h-4 text-[#528BCA] dark:text-[#22d3ee]!" aria-hidden="true" />
+                <span className="font-heading text-sm font-semibold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]!">
                   Interactive Slicers
                 </span>
-                <span className="text-[13px] font-normal text-[#64748B] tabular-nums">
+                <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]! tabular-nums">
                   Showing {filteredRows.length} of {allComputedRows.length} interviews
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 {activeBreakdownPill && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border-0 bg-[#EAF1FA] text-[#356399] dark:bg-[#528BCA]/20! dark:text-[#7FB3EB]!">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#EAF1FA] text-[#234B78] dark:bg-[#528BCA]/20! dark:text-[#93C5FD]! whitespace-nowrap">
                     <span>
                       Filtered by: <strong className="font-bold">{activeBreakdownPill.label}</strong>{' '}
-                      <span className="text-[#528BCA] dark:text-[#7FB3EB]!">[{activeBreakdownPill.tag}]</span>
+                      <span className="text-[#528BCA] dark:text-[#22d3ee]!">[{activeBreakdownPill.tag}]</span>
                     </span>
                     <button
                       type="button"
                       onClick={activeBreakdownPill.onClear}
                       aria-label={`Clear ${activeBreakdownPill.label} filter`}
-                      className="p-0.5 rounded-full hover:bg-[#DCE8F7] dark:hover:bg-[#528BCA]/30 text-[#356399] dark:text-[#7FB3EB]! cursor-pointer transition-colors"
+                      className="p-0.5 rounded-full hover:bg-[#DCE8F7] dark:hover:bg-[#528BCA]/30 text-[#234B78] dark:text-[#93C5FD]! cursor-pointer transition-colors"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -836,10 +1069,10 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                 <button
                   type="button"
                   onClick={() => setSlicers((prev) => ({ ...prev, hideNulls: !prev.hideNulls }))}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                     slicers.hideNulls
                       ? 'bg-[#528BCA] text-white border-[#528BCA]'
-                      : 'bg-[#FDFCF8] text-[#4F5E57] border-[#D4DFD9] hover:bg-[#E7ECE9]'
+                      : 'bg-[#F5F4EF] dark:bg-white/[0.04]! text-[#64748B] dark:text-[#94A3B8]! border-slate-900/[0.08] dark:border-white/[0.08]! hover:text-[#0F172A] dark:hover:text-[#F8FAFC]!'
                   }`}
                 >
                   {slicers.hideNulls && <Check className="w-3 h-3" />}
@@ -959,18 +1192,21 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
             </div>
           </div>
 
-          {step4View === 'sentiment' ? (
-            <Step4SentimentTab
-              records={filteredInterviewRecords}
-              polarityMap={polarityMap}
-              isScoringAi={isScoringSentiment}
-              aiScoredCount={aiScoredCount}
-              manualOverrideCount={manualOverrideCount}
-              onOverridePolarity={handleOverridePolarity}
-              onResetManualOverrides={handleResetManualOverrides}
-            />
-          ) : (
-            <>
+          <AnimatePresence mode="wait">
+            {step4View === 'sentiment' ? (
+              <BentoTabPanel panelKey="step4-sentiment">
+                <Step4SentimentTab
+                  records={filteredInterviewRecords}
+                  polarityMap={polarityMap}
+                  isScoringAi={isScoringSentiment}
+                  aiScoredCount={aiScoredCount}
+                  manualOverrideCount={manualOverrideCount}
+                  onOverridePolarity={handleOverridePolarity}
+                  onResetManualOverrides={handleResetManualOverrides}
+                />
+              </BentoTabPanel>
+            ) : (
+              <BentoTabPanel panelKey="step4-matrix" className="space-y-6">
               {/* Sleek Glassmorphic Formula Model Control Bar (Strictly Inside Cross-Analysis & Decision Matrix) */}
               <div className="bg-white/95 dark:bg-[#1A201D]/95 backdrop-blur-sm rounded-3xl border-0 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.34)] p-5 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1067,8 +1303,8 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                 </p>
               </div>
 
-              {/* Interactive Tier KPI Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {/* Interactive Animated Tier KPI Strip */}
+              <BentoStaggerContainer className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
                 {activeFormula.outputTiers.map((tier, idx) => {
                   const count = kpiBaseRows.filter((r) => r.tier === tier).length;
                   const statedTotal = kpiBaseRows.filter((r) => r.tier !== null).length;
@@ -1078,33 +1314,23 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                   const minPts = tierThresholds[idx] ?? 0;
 
                   return (
-                    <button
+                    <AnimatedStatCard
                       key={tier}
-                      type="button"
+                      label={tier}
+                      value={count}
+                      secondaryMetric={`${validPct}% valid`}
+                      accentDotColor={style.bar}
+                      isSelected={isSelected}
+                      tone="brand"
+                      badge={
+                        <span className="text-[11px] font-medium tabular-nums text-[#64748B] dark:text-[#94A3B8]!">
+                          ≥ {minPts} pts
+                        </span>
+                      }
                       onClick={() =>
                         setSlicers((prev) => ({ ...prev, tier: prev.tier === tier ? 'ALL' : tier }))
                       }
-                      className={`text-left p-5 rounded-3xl border-0 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#DCE8F7]/75 ring-2 ring-[#528BCA]/45'
-                          : 'bg-white dark:bg-[#1A201D]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: style.bar }}
-                        />
-                        <span className="text-[11px] tabular-nums text-[#4F5E57]">≥ {minPts} pts</span>
-                      </div>
-                      <div className="mt-2 flex items-baseline gap-2">
-                        <span className="font-heading text-2xl font-bold text-[#1B2420]">{count}</span>
-                        <span className="text-xs tabular-nums text-[#4F5E57]">{validPct}% valid</span>
-                      </div>
-                      <div className="mt-1 text-xs font-semibold text-[#1B2420] leading-snug break-words">
-                        {tier}
-                      </div>
-                    </button>
+                    />
                   );
                 })}
 
@@ -1115,8 +1341,18 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                   const pct = total > 0 ? Math.round((nullCount / total) * 100) : 0;
                   const isSelected = slicers.tier === NULL_SENTINEL;
                   return (
-                    <button
-                      type="button"
+                    <AnimatedStatCard
+                      label={NULL_TIER_LABEL}
+                      value={nullCount}
+                      secondaryMetric={`${pct}% of all`}
+                      accentDotColor="#94A3B8"
+                      isSelected={isSelected}
+                      tone="neutral"
+                      badge={
+                        <span className="text-[11px] font-medium tabular-nums text-[#64748B] dark:text-[#94A3B8]!">
+                          &lt; 2 dims
+                        </span>
+                      }
                       onClick={() =>
                         setSlicers((prev) => ({
                           ...prev,
@@ -1124,27 +1360,10 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                           hideNulls: prev.tier === NULL_SENTINEL ? prev.hideNulls : false,
                         }))
                       }
-                      className={`text-left p-5 rounded-3xl border-0 shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#DCE8F7]/75 ring-2 ring-[#528BCA]/45'
-                          : 'bg-[#F2F5F3] dark:bg-[#222926]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#9BA8A2] shrink-0" />
-                        <span className="text-[11px] tabular-nums text-[#4F5E57]">&lt; 2 dims</span>
-                      </div>
-                      <div className="mt-2 flex items-baseline gap-2">
-                        <span className="font-heading text-2xl font-bold text-[#1B2420]">{nullCount}</span>
-                        <span className="text-xs tabular-nums text-[#4F5E57]">{pct}% of all</span>
-                      </div>
-                      <div className="mt-1 text-xs font-semibold text-[#4F5E57] leading-snug">
-                        {NULL_TIER_LABEL}
-                      </div>
-                    </button>
+                    />
                   );
                 })()}
-              </div>
+              </BentoStaggerContainer>
 
           {/* Primary 2/3 Rounded-Bar Chart + 1/3 Organic Pebble Quick-Filter / Formula Callout */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -1172,7 +1391,7 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
                 badge={`${activeFormula.code} · Active Model`}
               title={`Avg Score: ${(() => {
                 const scored = filteredRows.filter((r) => typeof r.evaluation.score === 'number');
-                if (scored.length === 0) return '—';
+                if (scored.length === 0) return '-';
                 const avg = Math.round(
                   scored.reduce((s, r) => s + (r.evaluation.score ?? 0), 0) / scored.length
                 );
@@ -1480,8 +1699,9 @@ export const Module4CrossAnalysis: React.FC<Module4CrossAnalysisProps> = ({
               </table>
             </div>
           </div>
-            </>
-          )}
+              </BentoTabPanel>
+            )}
+          </AnimatePresence>
         </>
       )}
 

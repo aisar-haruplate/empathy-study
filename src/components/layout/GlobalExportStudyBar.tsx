@@ -26,8 +26,12 @@ export const GlobalExportStudyBar: React.FC<GlobalExportStudyBarProps> = ({ reco
   };
 
   const handleSheets = () => {
-    exportCompleteStudyToSheets(records);
-    showToast('Downloaded complete 6-tab Study Workbook (.xlsx)');
+    try {
+      exportCompleteStudyToSheets(records);
+      showToast('Downloaded complete 6-tab Study Workbook (.xlsx)');
+    } catch (err: any) {
+      showToast(`Export error: ${err?.message || 'Failed to build Excel workbook'}`);
+    }
   };
 
   const handleWord = async () => {
@@ -35,6 +39,8 @@ export const GlobalExportStudyBar: React.FC<GlobalExportStudyBarProps> = ({ reco
     try {
       await exportCompleteStudyToWordDocx(records);
       showToast('Downloaded complete Study Report (.docx)');
+    } catch (err: any) {
+      showToast(`Export error: ${err?.message || 'Failed to build Word report'}`);
     } finally {
       setBusyFormat(null);
     }
@@ -44,6 +50,8 @@ export const GlobalExportStudyBar: React.FC<GlobalExportStudyBarProps> = ({ reco
     setBusyFormat('pdf');
     try {
       await openCompleteStudyPdfReport(records);
+    } catch (err: any) {
+      showToast(`Export error: ${err?.message || 'Failed to open PDF report'}`);
     } finally {
       setBusyFormat(null);
     }
@@ -55,9 +63,11 @@ export const GlobalExportStudyBar: React.FC<GlobalExportStudyBarProps> = ({ reco
       const count = await exportAllStudyChartsZip(records);
       showToast(
         count > 0
-          ? `Downloaded ${count} Google Sheets-style charts (.zip)`
+          ? `Downloaded ${count} charts (.zip)`
           : 'Verify at least one interview in Step 3 to export study charts'
       );
+    } catch (err: any) {
+      showToast(`Export error: ${err?.message || 'Failed to zip charts'}`);
     } finally {
       setBusyFormat(null);
     }

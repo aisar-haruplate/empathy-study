@@ -741,7 +741,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
         }
         if (respondentCount > 1) {
           setScanGapsNotice(
-            `Multi-interview transcript detected (${respondentCount} respondents) — added ${drafts.length} missed ADKOTM ${drafts.length === 1 ? 'insight' : 'insights'}.`
+            `Multi-interview transcript detected (${respondentCount} respondents): added ${drafts.length} missed ADKOTM ${drafts.length === 1 ? 'insight' : 'insights'}.`
           );
         } else {
           setScanGapsNotice(
@@ -750,7 +750,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
         }
       } else if (respondentCount > 1) {
         setScanGapsNotice(
-          `Multi-interview transcript detected (${respondentCount} respondents) — no additional unhighlighted insights found.`
+          `Multi-interview transcript detected (${respondentCount} respondents): no additional unhighlighted insights found.`
         );
       } else {
         setScanGapsNotice('Scan Gaps found no additional uncoded respondent signals.');
@@ -2498,8 +2498,8 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                           {!highlightPopover.quoteDraft.trim()
                             ? 'Empty quote clears the transcript highlight.'
                             : draftMatch
-                            ? 'Matches transcript span — highlight will update.'
-                            : 'Custom quote — saved on card without transcript highlight.'}
+                            ? 'Matches transcript span; highlight will update.'
+                            : 'Custom quote; saved on card without transcript highlight.'}
                         </p>
                         <div className="flex items-center justify-between gap-2 pt-0.5">
                           <button
@@ -2790,7 +2790,7 @@ export const Step3ReviewWorkspace: React.FC<Step3ReviewWorkspaceProps> = ({
                   {/* Populated Parameter Rows */}
                   {populatedParams.length === 0 ? (
                     <div className="p-6 rounded-2xl border-0 bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] text-center text-base text-[#57534E] leading-relaxed">
-                      All extracted parameters were rejected or unstated — highlight text in the transcript or expand unstated fields below.
+                      All extracted parameters were rejected or unstated. Highlight text in the transcript or expand unstated fields below.
                     </div>
                   ) : (
                     populatedParams.map(({ param, item }) => {

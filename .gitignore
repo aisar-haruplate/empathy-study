@@ -9,3 +9,6 @@ coverage/
 .gmp_cache/
 .aistudio/
 .vscode/
+__pycache__/
+*.py[cod]
+backend/.venv/

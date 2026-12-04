@@ -28,14 +28,11 @@ process.on('unhandledRejection', (reason, promise) => {
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// Health check
+// Health check (never expose key characters or secrets)
 app.get('/api/health', (_req: Request, res: Response) => {
   res.json({
     status: 'ok',
-    hasApiKey: !!process.env.GEMINI_API_KEY,
-    keyPrefix: process.env.GEMINI_API_KEY
-      ? process.env.GEMINI_API_KEY.substring(0, 6) + '...' + process.env.GEMINI_API_KEY.slice(-4)
-      : 'none',
+    hasApiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
     timestamp: new Date().toISOString(),
   });
 });
@@ -62,18 +59,34 @@ app.use(decodeRouter);
 app.use(crossAnalysisRouter);
 app.use(copilotRouter);
 
-// Ensure unmatched /api/* requests always return JSON instead of falling through to SPA HTML
-app.use('/api', (_req: Request, res: Response) => {
-  res.status(404).json({ error: 'API endpoint not found' });
+// Ensure unmatched /api/* requests always return standardized JSON instead of falling through to SPA HTML
+app.use('/api', (req: Request, res: Response) => {
+  const message = `API endpoint not found: ${req.method} ${req.originalUrl}`;
+  res.status(404).json({
+    code: 'NOT_FOUND',
+    message,
+    details: null,
+    error: message,
+  });
 });
 
-// Centralized Express error handler that always responds with JSON
+// Centralized Express error handler that returns standardized JSON without leaking stack traces or secrets
 app.use((err: any, _req: Request, res: Response, _next: express.NextFunction) => {
   console.error('[Express Global Error]:', err);
   if (res.headersSent) return;
-  res.status(err.status || 500).json({
-    error: err.message || 'Internal server error',
-    code: err.code || 'SERVER_ERROR',
+  const status = typeof err?.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
+  const code = typeof err?.code === 'string' ? err.code : status >= 500 ? 'INTERNAL_SERVER_ERROR' : 'BAD_REQUEST';
+  const safeMessage =
+    status >= 500
+      ? 'An internal server error occurred. Please retry.'
+      : typeof err?.message === 'string' && err.message.trim()
+      ? err.message.trim()
+      : 'Request could not be processed.';
+  res.status(status).json({
+    code,
+    message: safeMessage,
+    details: status < 500 && err?.details ? err.details : null,
+    error: safeMessage,
   });
 });
 

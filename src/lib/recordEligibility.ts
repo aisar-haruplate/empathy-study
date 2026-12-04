@@ -40,6 +40,16 @@ export const isMetadataDocumentCandidate = (fileName: string, text?: string): bo
   return nameSuggestsMetadata || (hasDate && hasLocation) || (Boolean(interviewText) && hasDate && hasSessionHeader);
 };
 
+const PURE_META_DATA_TITLE_RE = /^(?:session\s+)?meta[\s_-]*data(?:\b|$)/i;
+
 export const isAnalysisEligibleRecord = (
-  record: Pick<InterviewRecord, 'isMetaDataDoc' | 'transcript'>
-): boolean => !record.isMetaDataDoc || containsInterviewContent(record.transcript);
+  record: Pick<InterviewRecord, 'isMetaDataDoc' | 'transcript'> & { fileName?: string }
+): boolean => {
+  if (record.fileName) {
+    const cleanTitle = record.fileName.replace(/\.[^/.]+$/, '').trim();
+    if (PURE_META_DATA_TITLE_RE.test(cleanTitle) && !containsInterviewContent(record.transcript)) {
+      return false;
+    }
+  }
+  return !record.isMetaDataDoc || containsInterviewContent(record.transcript);
+};

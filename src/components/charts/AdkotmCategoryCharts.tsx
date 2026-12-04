@@ -142,7 +142,7 @@ export const ActivitiesCategoryChart: React.FC<CategoryChartBaseProps> = ({
       subtitle="Interview reach per behavior · Click a bar to inspect quotes or filter"
       coverageText={`${group?.statedCount ?? 0}/${totalRecords} interviews`}
       chartSpec={() => ({
-        title: 'A · Activities — Routines, Shopping & Consumption Habits',
+        title: 'A · Activities: Routines, Shopping & Consumption Habits',
         subtitle: `${group?.statedCount ?? 0}/${totalRecords} stated`,
         type: 'horizontalBar',
         labels: sortedItems.slice(0, 12).map((i) => i.label),
@@ -258,8 +258,8 @@ export const DemographicsCategoryChart: React.FC<CategoryChartBaseProps> = ({
       chartSpec={() => ({
         title:
           subMode === 'RL' && hasRL
-            ? 'D · Demographics — Residential Location [RL]'
-            : 'D · Demographics — Family Roles [FR]',
+            ? 'D · Demographics: Residential Location [RL]'
+            : 'D · Demographics: Family Roles [FR]',
         subtitle: `${activeGroup?.statedCount ?? 0}/${totalRecords} stated`,
         type: 'doughnut',
         labels: items.map((i) => i.label),
@@ -406,7 +406,7 @@ export const KnowledgeCategoryChart: React.FC<CategoryChartBaseProps> = ({
       subtitle="100% proportional breakdown showing both % of stated and % of total N"
       coverageText={`${group.statedCount}/${totalRecords} stated`}
       chartSpec={() => ({
-        title: 'K · Knowledge — Gut Health Awareness [AW]',
+        title: 'K · Knowledge: Gut Health Awareness [AW]',
         subtitle: `${group.statedCount}/${totalRecords} stated`,
         type: 'doughnut',
         labels: segments.map((s) => s.label),
@@ -522,7 +522,7 @@ export const ObjectsCategoryChart: React.FC<CategoryChartBaseProps> = ({
       subtitle="Separate stated denominators for products purchased and named brands"
       coverageText={`${totalSignals} coded signal${totalSignals === 1 ? '' : 's'}`}
       chartSpec={() => ({
-        title: 'O · Objects — Products Purchased [PP]',
+        title: 'O · Objects: Products Purchased [PP]',
         subtitle: `${totalSignals} coded signals`,
         type: 'doughnut',
         labels: ppItems.slice(0, 10).map((i) => i.label),
@@ -723,7 +723,7 @@ export const TimingCategoryChart: React.FC<CategoryChartBaseProps> = ({
       subtitle="100% stacked cadence tiers with exact counts and valid percentages"
       coverageText={`${group.statedCount}/${totalRecords} stated`}
       chartSpec={() => ({
-        title: 'T · Timing — Consumption & Purchase Cadence',
+        title: 'T · Timing: Consumption & Purchase Cadence',
         subtitle: `${group.statedCount}/${totalRecords} stated`,
         type: 'horizontalBar',
         labels: segments.map((s) => s.label),
@@ -827,7 +827,7 @@ export const MetadataVenuesCategoryChart: React.FC<
       chartSpec={() => {
         const venueItems = (group?.items || []).filter((i) => i.key !== '__null__' && i.count > 0);
         return {
-          title: 'M · Metadata — Retail Fieldwork Venues [IL]',
+          title: 'M · Metadata: Retail Fieldwork Venues [IL]',
           subtitle: `${group?.statedCount ?? 0}/${totalRecords} stated`,
           type: 'horizontalBar',
           labels: venueItems.map((i) => i.label),

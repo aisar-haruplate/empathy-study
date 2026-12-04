@@ -127,7 +127,7 @@ export function SlidingPillTabs<T extends string = string>({
       }}
       role={as === 'nav' ? undefined : 'tablist'}
       aria-label={ariaLabel}
-      className={`relative inline-flex items-center rounded-full border-0 bg-[#F2F5F3] dark:bg-white/[0.04] dark:backdrop-blur-xl dark:border dark:border-white/[0.06] ${sizeCfg.track} shadow-[0_1px_4px_rgba(30,36,33,0.06)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.35)] gap-1 max-w-full overflow-x-auto no-scrollbar ${className}`}
+      className={`relative inline-flex items-center rounded-full border border-slate-900/[0.08] dark:border-white/[0.08] bg-[#F5F4EF] dark:bg-white/[0.04] ${sizeCfg.track} gap-1 max-w-full overflow-x-auto no-scrollbar ${className}`}
     >
       {/* Single Absolute-Positioned Gliding Pill Indicator */}
       {indicator.ready && indicator.width > 0 && (
@@ -137,9 +137,9 @@ export function SlidingPillTabs<T extends string = string>({
             transform: `translate3d(${indicator.left}px, 0, 0)`,
             width: `${indicator.width}px`,
           }}
-          className={`pointer-events-none absolute ${sizeCfg.pillInset} left-0 rounded-full bg-[#528BCA] shadow-[0_2px_10px_rgba(82,139,202,0.32)] will-change-[transform,width] ${
+          className={`pointer-events-none absolute ${sizeCfg.pillInset} left-0 rounded-full bg-[#528BCA] will-change-[transform,width] ${
             enableTransition
-              ? 'transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+              ? 'transition-[transform,width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]'
               : 'transition-none'
           }`}
         />
@@ -161,10 +161,10 @@ export function SlidingPillTabs<T extends string = string>({
             disabled={item.disabled}
             title={item.title}
             onClick={() => onChange(item.value)}
-            className={`relative z-10 !bg-transparent !shadow-none border-0 rounded-full inline-flex items-center justify-center gap-1.5 font-heading whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-200 disabled:opacity-45 disabled:cursor-not-allowed ${sizeCfg.button} ${
+            className={`relative z-10 !bg-transparent !shadow-none border-0 rounded-full inline-flex items-center justify-center gap-1.5 font-heading whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 disabled:opacity-45 disabled:cursor-not-allowed ${sizeCfg.button} ${
               isActive
                 ? 'text-white font-semibold'
-                : 'text-[#1E2421] dark:text-[#94A3B8] hover:text-[#528BCA] dark:hover:text-[#F8FAFC]'
+                : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
             } ${tabClassName}`}
           >
             {item.label}

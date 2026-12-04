@@ -267,6 +267,9 @@ export interface ADKOTMDecode {
 export interface AiChatSourceRef {
   interviewId: string;
   fileName: string;
+  respondentLabel?: string;
+  participantRole?: string | null;
+  venue?: string | null;
   category?: ADKOTMDimensionKey;
   subCategory?: string;
   quote?: string;
@@ -280,6 +283,78 @@ export interface AiChatTableSpec {
   rows: string[][];
 }
 
+export interface CopilotMissedTagCard {
+  id: string;
+  recordId: string;
+  dimension: ADKOTMDimensionKey;
+  fieldKey: string;
+  label: string;
+  postAnalysisCode?: PostAnalysisCodeKey;
+  code: string;
+  quote: string;
+  reason: string;
+}
+
+export interface CopilotContradictionCard {
+  id: string;
+  recordId: string;
+  kind: 'contradiction' | 'role_mismatch';
+  title: string;
+  detail: string;
+  evidenceQuotes: string[];
+  suggestedRole?: ParticipantRoleValue | null;
+  suggestedHouseholdContext?: string | null;
+  suggestedNote?: string | null;
+}
+
+export interface CopilotTagMergeCard {
+  id: string;
+  dimension: ADKOTMDimensionKey;
+  fieldKey?: string;
+  sourceTags: string[];
+  targetTag: string;
+  affectedRecordIds: string[];
+  affectedCount: number;
+  reason: string;
+}
+
+export interface CopilotRdBriefSection {
+  key: string;
+  title: string;
+  summary: string;
+  bullets: string[];
+}
+
+export interface CopilotRdBriefCard {
+  title: string;
+  subtitle: string;
+  verifiedInterviews: number;
+  totalVerifiedStatements: number;
+  sections: CopilotRdBriefSection[];
+  markdown: string;
+}
+
+export interface CopilotStep4Context {
+  activeTab: 'sentiment' | 'matrix' | 'empathy_map';
+  slicers: {
+    tier: string;
+    FR: string;
+    IL: string;
+    AW: string;
+    PP: string;
+    search: string;
+  };
+  filteredRecordIds: string[];
+  activeFormula?: CrossAnalysisFormula | null;
+  polarityMap?: StatementPolarityMap;
+  polaritySummary?: {
+    totalStatements: number;
+    positivePct: number;
+    neutralPct: number;
+    negativePct: number;
+  } | null;
+}
+
 export interface AiChatMessage {
   id: string;
   sender: 'user' | 'assistant';
@@ -287,6 +362,7 @@ export interface AiChatMessage {
   text: string;
   modelUsed?: string;
   ragMode?: 'hybrid' | 'bm25';
+  insufficientEvidence?: boolean;
   sources?: AiChatSourceRef[];
   chartSpec?: {
     type: 'horizontal_bar' | 'stacked_bar' | 'bar' | 'pie' | 'histogram' | 'line' | 'map';
@@ -306,6 +382,10 @@ export interface AiChatMessage {
   };
   tableSpec?: AiChatTableSpec;
   suggestedFormula?: CrossAnalysisFormula;
+  missedTagCards?: CopilotMissedTagCard[];
+  contradictionCards?: CopilotContradictionCard[];
+  tagMergeCards?: CopilotTagMergeCard[];
+  rdBriefCard?: CopilotRdBriefCard | null;
 }
 
 export interface SpendingPowerAnalysis {

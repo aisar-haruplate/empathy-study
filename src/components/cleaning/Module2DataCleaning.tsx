@@ -32,6 +32,7 @@ import {
   translateTranscriptToEnglish,
 } from '../../lib/textCleaning';
 import { isAnalysisEligibleRecord } from '../../lib/recordEligibility';
+import { GlassShimmerCard } from '../ui/BentoMotion';
 
 interface Module2DataCleaningProps {
   records: InterviewRecord[];
@@ -526,23 +527,23 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Step 2 Top Instruction Card (matches Step 1 baseline) */}
-      <div className="bg-[#F2F5F3] rounded-[32px] p-5 sm:p-7 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
+      {/* Step 2 Top Instruction Card */}
+      <div className="glass-bento-card rounded-2xl p-5 sm:p-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl border-0 bg-[#EAF1FA] text-[#528BCA] dark:bg-[#22d3ee]/10 dark:text-[#22d3ee] flex items-center justify-center shrink-0">
-              <BrushCleaning className="w-6 h-6" strokeWidth={1.75} />
+            <div className="w-11 h-11 rounded-xl bg-[#EAF1FA] text-[#528BCA] dark:bg-[#528BCA]/20! dark:text-[#22d3ee]! flex items-center justify-center shrink-0">
+              <BrushCleaning className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
             </div>
             <div>
               <div className="flex items-center gap-3 flex-wrap">
-                <h2 className="font-heading text-2xl sm:text-[32px] leading-tight font-medium text-[#1C1B1F] tracking-[-0.01em]">
+                <h2 className="font-heading text-2xl sm:text-[28px] leading-tight font-semibold text-[#0F172A] dark:text-[#F8FAFC]! tracking-[-0.02em]">
                   Step 2: Clean Text
                 </h2>
-                <span className="px-3.5 py-1 rounded-full text-xs font-medium bg-[#E8F6F2] text-[#2F7A6B] dark:bg-[#4ade80]/12 dark:text-[#4ade80] dark:border dark:border-[#4ade80]/20 tabular-nums">
+                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#DDF3ED] text-[#065F46] dark:bg-[#10B981]/15! dark:text-[#6EE7B7]! tabular-nums whitespace-nowrap">
                   {cleanedRecords.length} of {eligibleRecords.length} cleaned
                 </span>
               </div>
-              <p className="text-base text-[#444846] mt-1.5 max-w-2xl leading-relaxed">
+              <p className="text-sm sm:text-base text-[#64748B] dark:text-[#94A3B8]! mt-1.5 max-w-2xl leading-relaxed">
                 Translate speech to English, strip interviewer turns, questions, noise, fillers, and phatics while preserving proper names and original participant phrasing.
               </p>
             </div>
@@ -578,19 +579,19 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
 
       {/* Step 2 Completion Status Card */}
       {isAllCleaned && (
-        <div className="bg-[#DDF3ED] rounded-[32px] p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+        <div className="bg-[#DDF3ED] dark:bg-[#10B981]/14! border border-[#10B981]/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-full bg-[#4FA896] text-white flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-[#10B981] text-white flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <div className="text-xl font-heading font-medium text-[#133830] flex items-center gap-2 flex-wrap">
+              <div className="text-lg font-heading font-semibold text-[#065F46] dark:text-[#6EE7B7]! flex items-center gap-2 flex-wrap">
                 <span>Step 2 Complete</span>
-                <span className="text-xs font-medium px-3 py-0.5 rounded-full bg-[#96D6C7]/60 text-[#133830] tabular-nums">
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white/60 dark:bg-[#10B981]/20! text-[#065F46] dark:text-[#A7F3D0]! tabular-nums whitespace-nowrap">
                   All {cleanedRecords.length} Transcript Records Cleaned
                 </span>
               </div>
-              <p className="text-base text-[#133830]/90 mt-1 leading-relaxed">
+              <p className="text-sm text-[#065F46]/90 dark:text-[#94A3B8]! mt-1 leading-relaxed">
                 Review the cleaned transcripts below or proceed directly to Step 3 theme decoding.
               </p>
             </div>
@@ -635,10 +636,10 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
 
       {/* Cleaning Rule Toggles */}
       {eligibleRecords.length > 0 && (
-        <div className="border-0 bg-white dark:bg-[#1A201D] rounded-2xl px-4 py-3.5 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] flex flex-wrap items-center justify-between gap-3">
+        <div className="glass-bento-card rounded-2xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#292524] mr-1">
-              <Sliders className="w-4 h-4 text-[#1E4D42]" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC]! mr-1 whitespace-nowrap">
+              <Sliders className="w-4 h-4 text-[#528BCA] dark:text-[#22d3ee]!" aria-hidden="true" />
               Filters:
             </span>
             {(
@@ -658,15 +659,15 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                   type="button"
                   onClick={() => toggleCleaningOption(opt.key)}
                   aria-pressed={active}
-                  className={`border-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)] ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
                     active
-                      ? 'border-0 bg-[#F2FBF8] text-[#1E4D42] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
-                      : 'border-0 bg-[#F7F5F0] text-[#78716C] hover:text-[#292524] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_1px_5px_rgba(0,0,0,0.28)]'
+                      ? 'bg-[#E8F6F2] dark:bg-[#10B981]/15! text-[#065F46] dark:text-[#6EE7B7]! border-[#10B981]/25'
+                      : 'bg-[#F5F4EF] dark:bg-white/[0.04]! text-[#64748B] dark:text-[#94A3B8]! hover:text-[#0F172A] dark:hover:text-[#F8FAFC]! border-slate-900/[0.08] dark:border-white/[0.08]!'
                   }`}
                 >
                   <span
-                    className={`w-4 h-4 rounded-full flex items-center justify-center text-[13px] font-bold ${
-                      active ? 'bg-[#96D6C7] text-[#1E4D42]' : 'bg-[#EAE6DF] text-[#78716C]'
+                    className={`w-4 h-4 rounded-full flex items-center justify-center text-[11px] font-bold ${
+                      active ? 'bg-[#10B981] text-white' : 'bg-slate-900/[0.08] dark:bg-white/[0.1]! text-[#64748B] dark:text-[#94A3B8]!'
                     }`}
                   >
                     {active ? '✓' : ''}
@@ -677,32 +678,32 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
             })}
           </div>
 
-          <span className="inline-flex items-center gap-1.5 text-sm text-[#57534E]">
-            <ShieldCheck className="w-4 h-4 text-[#1E4D42] shrink-0" />
+          <span className="inline-flex items-center gap-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]!">
+            <ShieldCheck className="w-4 h-4 text-[#10B981] shrink-0" aria-hidden="true" />
             Stopwords, pronouns &amp; proper names preserved
           </span>
         </div>
       )}
 
       {eligibleRecords.length === 0 ? (
-        <div className="border-0 bg-white dark:bg-[#1A201D] rounded-3xl p-12 text-center shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]">
-          <FileText className="w-10 h-10 text-[#78716C]/50 mx-auto mb-3" />
-          <h3 className="text-xl font-bold text-[#292524] tracking-[-0.02em]">No transcripts available to clean</h3>
-          <p className="text-lg text-[#57534E] mt-2 leading-relaxed">
+        <div className="glass-bento-card rounded-2xl p-10 sm:p-12 text-center">
+          <FileText className="w-9 h-9 text-[#64748B] dark:text-[#94A3B8]! mx-auto mb-3" aria-hidden="true" />
+          <h3 className="text-lg sm:text-xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]! tracking-[-0.02em]">No transcripts available to clean</h3>
+          <p className="text-sm sm:text-base text-[#64748B] dark:text-[#94A3B8]! mt-2 leading-relaxed">
             Import and transcribe recordings in Step 1 first.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Column: Recording Selector */}
-          <div className="lg:col-span-4">
-            <div className="rounded-3xl border-0 bg-white dark:bg-[#1A201D] overflow-hidden shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)]">
+          <div className="lg:col-span-4 min-w-0">
+            <div className="glass-bento-card rounded-2xl overflow-hidden">
               {/* Sidebar Card Header Bar */}
-              <div className="px-4 py-3 bg-[#F2F5F3]/80 border-b border-[#E2E6E4] flex items-center justify-between gap-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#4F5E57]">
+              <div className="px-4 py-3 bg-[#F5F4EF]/80 dark:bg-white/[0.03]! border-b border-slate-900/[0.08] dark:border-white/[0.08]! flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#94A3B8]!">
                   Interview Transcripts
                 </h3>
-                <span className="text-xs text-[#5C6B64] font-mono font-semibold tabular-nums">
+                <span className="text-xs text-[#64748B] dark:text-[#94A3B8]! font-mono font-semibold tabular-nums">
                   {eligibleRecords.length} total
                 </span>
               </div>
@@ -734,10 +735,10 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                           setSelectedRecordId(r.id);
                           setIsEditingCleaned(false);
                         }}
-                        className={`w-full px-3.5 py-3 rounded-full border-0 text-left transition-all duration-200 cursor-pointer flex flex-col gap-1.5 ${
+                        className={`w-full px-3.5 py-3 rounded-xl border text-left transition-colors duration-150 cursor-pointer flex flex-col gap-1.5 ${
                           isSelected
-                            ? 'bg-[#EEF4FB] ring-2 ring-[#528BCA]/45 text-[#1C1B1F] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)]'
-                            : 'bg-[#F2F5F3] dark:bg-[#222926] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] hover:bg-[#E7ECE9] dark:hover:bg-[#2A332F] text-[#1C1B1F]'
+                            ? 'bg-[#EAF1FA] dark:bg-[#528BCA]/20! border-[#528BCA]/45 text-[#0F172A] dark:text-[#F8FAFC]!'
+                            : 'bg-[#F5F4EF]/70 dark:bg-white/[0.03]! border-slate-900/[0.06] dark:border-white/[0.06]! hover:bg-[#ECEAE2]/70 dark:hover:bg-white/[0.06]! text-[#0F172A] dark:text-[#F8FAFC]!'
                         }`}
                       >
                         {/* Row 1: Bold Truncated Title */}
@@ -1115,12 +1116,11 @@ export const Module2DataCleaning: React.FC<Module2DataCleaningProps> = ({
                         </div>
 
                         {isTranslatingActive ? (
-                          <div className="space-y-2.5 py-2" aria-busy="true" aria-label="Translating transcript">
-                            <div className="h-3 bg-[#E7ECE9] rounded-full w-11/12" />
-                            <div className="h-3 bg-[#E7ECE9] rounded-full w-full" />
-                            <div className="h-3 bg-[#E7ECE9] rounded-full w-5/6" />
-                            <div className="h-3 bg-[#E7ECE9] rounded-full w-4/6" />
-                          </div>
+                          <GlassShimmerCard
+                            title="Translating interview to natural English..."
+                            subtitle="Gemini 3.5 Flash-Lite · Preserving speaker turns, pronouns & nuance"
+                            rows={4}
+                          />
                         ) : activeTranslationError ? (
                           <div
                             role="alert"

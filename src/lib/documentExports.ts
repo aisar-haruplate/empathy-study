@@ -20,6 +20,7 @@ import {
   isRetailVenueName,
   stripRecordingExtension,
 } from './adkotmCopilot';
+import { isAnalysisEligibleRecord } from './recordEligibility';
 import { ADKOTM_COLORS } from './adkotmColors';
 import { computeTraceableDimensionDataset } from './decodeAnalytics';
 import { CrossAnalysisEngine } from '../domain/adkotm/CrossAnalysisEngine';
@@ -31,7 +32,13 @@ import {
   resolveDynamicEntityLabel,
   resolveRecordAwareness,
 } from './cohortAnalytics';
+import {
+  extractVerifiedStatements,
+  resolveRecordParticipantContext,
+} from './step4Sentiment';
 import { renderStandardChartBlob, type StandardChartSpec } from './sheetsChartExport';
+import { splitCleanRetailVenues } from '../utils/rdReportBuilder';
+import { sanitizePdfText } from './step4RdExports';
 
 function dateStamp(): string {
   return new Date().toISOString().slice(0, 10);
@@ -183,6 +190,37 @@ function docxTable(headers: string[], rows: string[][]): Table {
 // Shared jsPDF Helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
+type Step3PdfColumnStyles = Record<
+  number,
+  { cellWidth?: number | 'auto' | 'wrap'; halign?: 'left' | 'center' | 'right' }
+>;
+
+function isNonInterviewMetaData(r: InterviewRecord): boolean {
+  if (r.isMetaDataDoc) return true;
+  if (!isAnalysisEligibleRecord(r)) return true;
+  const cleanName = stripRecordingExtension(r.fileName || '').trim();
+  return /^(?:session\s+)?meta\s*data(?:\b|$)/i.test(cleanName);
+}
+
+/**
+ * Largest-remainder rounding to 0.1% so ADKOTM dimension percentage shares sum cleanly to 100.0%.
+ */
+function roundSharesToHundred(counts: number[]): number[] {
+  const total = counts.reduce((sum, n) => sum + n, 0);
+  if (total <= 0) return counts.map(() => 0);
+  const rawTenths = counts.map((c) => (c / total) * 1000);
+  const floored = rawTenths.map((v) => Math.floor(v));
+  let remainder = 1000 - floored.reduce((sum, v) => sum + v, 0);
+  const ranked = rawTenths
+    .map((v, idx) => ({ idx, frac: v - Math.floor(v) }))
+    .sort((a, b) => b.frac - a.frac);
+  for (let i = 0; i < ranked.length && remainder > 0; i++) {
+    floored[ranked[i].idx] += 1;
+    remainder -= 1;
+  }
+  return floored.map((t) => Math.round(t) / 10);
+}
+
 function createPdfDoc(bannerLabel: string, title: string, subtitle: string): { doc: jsPDF; y: number } {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   doc.setFillColor(82, 139, 202); // Cornflower Blue #528BCA
@@ -191,16 +229,16 @@ function createPdfDoc(bannerLabel: string, title: string, subtitle: string): { d
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
   doc.setTextColor(82, 139, 202);
-  doc.text(bannerLabel.toUpperCase(), 14, 15);
+  doc.text(sanitizePdfText(bannerLabel).toUpperCase(), 14, 15);
 
   doc.setFontSize(17);
   doc.setTextColor(30, 41, 59);
-  doc.text(title, 14, 23);
+  doc.text(sanitizePdfText(title), 14, 23);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
+  doc.setFontSize(9);
   doc.setTextColor(100, 116, 139);
-  doc.text(subtitle, 14, 29);
+  doc.text(sanitizePdfText(subtitle), 14, 29);
 
   doc.setDrawColor(226, 230, 228);
   doc.line(14, 33, 196, 33);
@@ -208,7 +246,7 @@ function createPdfDoc(bannerLabel: string, title: string, subtitle: string): { d
   return { doc, y: 40 };
 }
 
-function pdfSectionTitle(doc: jsPDF, text: string, y: number): number {
+function pdfSectionTitle(doc: jsPDF, text: string, y: number, subtitle?: string): number {
   const pageH = doc.internal.pageSize.getHeight();
   let curY = y;
   if (curY > pageH - 28) {
@@ -216,10 +254,19 @@ function pdfSectionTitle(doc: jsPDF, text: string, y: number): number {
     curY = 18;
   }
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12.5);
+  doc.setFontSize(12);
   doc.setTextColor(35, 75, 120);
-  doc.text(text, 14, curY);
-  return curY + 6;
+  doc.text(sanitizePdfText(text), 14, curY);
+  curY += 5.5;
+  if (subtitle) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.3);
+    doc.setTextColor(100, 116, 139);
+    const wrapped = doc.splitTextToSize(sanitizePdfText(subtitle), 182);
+    doc.text(wrapped, 14, curY);
+    curY += wrapped.length * 4 + 1.5;
+  }
+  return curY;
 }
 
 function pdfAddChart(doc: jsPDF, dataUrl: string, y: number, w = 182, h = 102): number {
@@ -229,21 +276,38 @@ function pdfAddChart(doc: jsPDF, dataUrl: string, y: number, w = 182, h = 102): 
     doc.addPage();
     curY = 18;
   }
-  doc.addImage(dataUrl, 'PNG', 14, curY, w, h);
-  return curY + h + 8;
+  doc.addImage(dataUrl, 'PNG', 14, curY, w, h, undefined, 'FAST');
+  return curY + h + 7;
 }
 
-function pdfAddTable(doc: jsPDF, headers: string[], rows: string[][], startY: number): number {
+function pdfAddTable(
+  doc: jsPDF,
+  headers: string[],
+  rows: string[][],
+  startY: number,
+  columnStyles?: Step3PdfColumnStyles
+): number {
+  const pageH = doc.internal.pageSize.getHeight();
+  let y = startY;
+  if (y > pageH - 30) {
+    doc.addPage();
+    y = 18;
+  }
   autoTable(doc, {
-    startY,
-    head: [headers],
-    body: rows,
+    startY: y,
+    head: [headers.map((h) => sanitizePdfText(h))],
+    body: rows.map((row) => row.map((cell) => sanitizePdfText(cell))),
     margin: { left: 14, right: 14 },
+    tableWidth: 182,
+    rowPageBreak: 'avoid',
     styles: {
-      fontSize: 8.5,
-      cellPadding: 2.5,
+      fontSize: 7.8,
+      cellPadding: 2.3,
       textColor: [30, 41, 59],
+      lineColor: [226, 230, 228],
+      lineWidth: 0.2,
       overflow: 'linebreak',
+      valign: 'top',
     },
     headStyles: {
       fillColor: [234, 241, 250],
@@ -253,76 +317,107 @@ function pdfAddTable(doc: jsPDF, headers: string[], rows: string[][], startY: nu
     alternateRowStyles: {
       fillColor: [248, 250, 252],
     },
+    ...(columnStyles ? { columnStyles } : {}),
   });
   const finalY = (doc as any).lastAutoTable?.finalY;
-  return typeof finalY === 'number' ? finalY + 9 : startY + 20;
+  return typeof finalY === 'number' ? finalY + 8 : y + 20;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Step 3 Data & Chart Specs Builder
 // ─────────────────────────────────────────────────────────────────────────────
 
-function collectStep3Bundle(records: InterviewRecord[]) {
-  const verified = records.filter(isHumanVerifiedRecord);
+export function collectStep3Bundle(records: InterviewRecord[]) {
+  const verified = records.filter(
+    (r) => isHumanVerifiedRecord(r) && !isNonInterviewMetaData(r)
+  );
   const dims: ADKOTMDimensionKey[] = ['O', 'A', 'K', 'D', 'T', 'M'];
   const dimDatasets = dims.map((d) => ({ dim: d, ds: computeTraceableDimensionDataset(verified, d) }));
-  const totalSignals = Math.max(1, dimDatasets.reduce((s, d) => s + d.ds.totalSignals, 0));
+  const totalDistinctSignals = dimDatasets.reduce((s, d) => s + d.ds.totalSignals, 0);
+  const verifiedStatements = extractVerifiedStatements(verified);
+  const totalDecodedStatements = verifiedStatements.length;
+  const statementsByDim = new Map<ADKOTMDimensionKey, number>();
+  for (const st of verifiedStatements) {
+    statementsByDim.set(st.dimension, (statementsByDim.get(st.dimension) || 0) + 1);
+  }
+
+  const roundedShares = roundSharesToHundred(dimDatasets.map((d) => d.ds.totalSignals));
   const cohortSummaries = computeCohortAwarenessSummaries(verified);
   const productBuckets = computeProductBrandTaxonomy(verified);
 
-  const overviewRows = dimDatasets.map(({ dim, ds }) => {
+  const overviewRows = dimDatasets.map(({ dim, ds }, idx) => {
     const statedIds = new Set<string>();
     for (const g of ds.groups) {
       for (const it of g.items) {
+        if (it.key === '__null__') continue;
         for (const c of it.contributors || []) statedIds.add(c.recordId);
       }
     }
-    const pct = Math.round((ds.totalSignals / totalSignals) * 1000) / 10;
-    return [dim, ADKOTM_COLORS[dim].name, String(ds.totalSignals), `${pct}%`, `${statedIds.size}/${verified.length}`];
+    const stmtCount = statementsByDim.get(dim) || 0;
+    const reachPct = verified.length > 0 ? Math.round((statedIds.size / verified.length) * 100) : 0;
+    return [
+      dim,
+      `${ADKOTM_COLORS[dim].name} (${dim})`,
+      String(ds.totalSignals),
+      `${roundedShares[idx].toFixed(1)}%`,
+      String(stmtCount),
+      `${statedIds.size}/${verified.length} (${reachPct}%)`,
+    ];
   });
 
   const productRows = productBuckets.map((pb) => [
     pb.bucket,
     `${pb.count} (${pb.pct}%)`,
-    pb.brands.map((b) => `${b.brand} (${b.count})`).join(', ') || '—',
+    pb.brands.map((b) => `${b.brand} (${b.count})`).join(', ') || '-',
   ]);
 
   const summaryRows = verified.map((r) => {
     const rawRl = r.adkotmDecode?.demographic?.residentialLocation || r.adkotmDecode?.postAnalysisCodes?.RL || '';
+    const cleanVenues = splitCleanRetailVenues(
+      r.adkotmDecode?.metadata?.interviewLocation || r.adkotmDecode?.postAnalysisCodes?.IL || r.sessionLocation || ''
+    );
+    const roleCtx = resolveRecordParticipantContext(r);
     return [
       stripRecordingExtension(r.fileName),
-      resolveDynamicEntityLabel(r) || '—',
-      rawRl && !isRetailVenueName(rawRl) ? rawRl : '—',
-      r.adkotmDecode?.metadata?.interviewLocation || r.adkotmDecode?.postAnalysisCodes?.IL || '—',
+      roleCtx.participantRole || 'Unspecified Role',
+      rawRl && !isRetailVenueName(rawRl) ? rawRl : '-',
+      cleanVenues.length > 0 ? cleanVenues.join(', ') : '-',
       resolveRecordAwareness(r) || 'Unstated',
-      r.adkotmDecode?.objects?.productsPurchased || r.adkotmDecode?.postAnalysisCodes?.PP || '—',
+      r.adkotmDecode?.objects?.productsPurchased || r.adkotmDecode?.postAnalysisCodes?.PP || '-',
     ];
   });
 
   const venueCounts = new Map<string, number>();
   for (const r of verified) {
-    const il = (r.adkotmDecode?.metadata?.interviewLocation || r.adkotmDecode?.postAnalysisCodes?.IL || '').trim();
-    if (il) venueCounts.set(il, (venueCounts.get(il) || 0) + 1);
+    const il = (
+      r.adkotmDecode?.metadata?.interviewLocation ||
+      r.adkotmDecode?.postAnalysisCodes?.IL ||
+      r.sessionLocation ||
+      ''
+    ).trim();
+    for (const cleanVenue of splitCleanRetailVenues(il)) {
+      venueCounts.set(cleanVenue, (venueCounts.get(cleanVenue) || 0) + 1);
+    }
   }
   const venueEntries = Array.from(venueCounts.entries()).sort((a, b) => b[1] - a[1]);
 
   const chartSpecs: StandardChartSpec[] = [
     {
       title: 'Step 3 · All ADKOTM Categories Breakdown',
-      subtitle: `${totalSignals} signals across ${verified.length} Human-Verified interviews`,
+      subtitle: `${totalDistinctSignals} signal mentions (${totalDecodedStatements} decoded statements) across ${verified.length} verified interviews`,
       type: 'horizontalBar',
       labels: dimDatasets.map((d) => `${ADKOTM_COLORS[d.dim].name} (${d.dim})`),
       datasets: [
         {
-          label: 'Verified Signals',
+          label: 'Signal Mentions',
           data: dimDatasets.map((d) => d.ds.totalSignals),
           backgroundColor: dimDatasets.map((d) => ADKOTM_COLORS[d.dim].hexLight),
         },
       ],
-      xAxisTitle: 'Verified Signals',
+      xAxisTitle: 'Verified Signal Mentions',
     },
     {
-      title: 'K · Knowledge — Gut Health Awareness by Cohort',
+      title: 'K · Knowledge - Gut Health Awareness by Cohort',
       subtitle: 'With Awareness vs. Without Awareness',
       type: 'groupedBar',
       labels: cohortSummaries.map((c) => c.cohort),
@@ -333,7 +428,7 @@ function collectStep3Bundle(records: InterviewRecord[]) {
       yAxisTitle: 'Verified Interviews',
     },
     {
-      title: 'O · Objects — Structured Product Taxonomy',
+      title: 'O · Object - Structured Product Taxonomy',
       subtitle: 'Supplements, Probiotics, Yogurt & Fruits & Vegetables',
       type: 'doughnut',
       labels: productBuckets.map((pb) => pb.bucket),
@@ -349,8 +444,8 @@ function collectStep3Bundle(records: InterviewRecord[]) {
 
   if (venueEntries.length > 0) {
     chartSpecs.push({
-      title: 'M · Metadata — Fieldwork Venue Distribution [IL]',
-      subtitle: `${venueEntries.length} fieldwork locations`,
+      title: 'M · Metadata - Fieldwork Venue Distribution [IL]',
+      subtitle: `${venueEntries.length} verified retail venues (Meta Data excluded)`,
       type: 'horizontalBar',
       labels: venueEntries.map(([v]) => v),
       datasets: [{ label: 'Participants', data: venueEntries.map(([, c]) => c), backgroundColor: '#7B8C84' }],
@@ -358,7 +453,16 @@ function collectStep3Bundle(records: InterviewRecord[]) {
     });
   }
 
-  return { verified, overviewRows, productRows, summaryRows, venueEntries, chartSpecs };
+  return {
+    verified,
+    totalDistinctSignals,
+    totalDecodedStatements,
+    overviewRows,
+    productRows,
+    summaryRows,
+    venueEntries,
+    chartSpecs,
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -366,36 +470,69 @@ function collectStep3Bundle(records: InterviewRecord[]) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function exportStep3DocxReport(records: InterviewRecord[]): Promise<void> {
-  const { verified, overviewRows, productRows, summaryRows, chartSpecs } = collectStep3Bundle(records);
+  const {
+    verified,
+    totalDistinctSignals,
+    totalDecodedStatements,
+    overviewRows,
+    productRows,
+    summaryRows,
+    chartSpecs,
+  } = collectStep3Bundle(records);
   const renderedCharts = await Promise.all(chartSpecs.map((spec) => safeRenderChartPng(spec)));
+  const seenChartUrls = new Set<string>();
+  const uniqueChartAt = (idx: number) => {
+    const ch = renderedCharts[idx];
+    if (!ch || !ch.dataUrl || seenChartUrls.has(ch.dataUrl)) return null;
+    seenChartUrls.add(ch.dataUrl);
+    return ch;
+  };
 
   const children: (Paragraph | Table)[] = [
     docxHeading('HaruPlate Malaysia · Step 3 ADKOTM Decode & Theme Report', HeadingLevel.HEADING_1),
-    docxSubtitle(`Generated ${dateStamp()} · ${verified.length} Human-Verified Interviews · Complete Step 3 Synthesis`),
+    docxSubtitle(
+      sanitizePdfText(
+        `Generated ${dateStamp()} · ${verified.length} Human-Verified Interviews · ${totalDecodedStatements} Verified Decoded Statements · ${totalDistinctSignals} Distinct Signal Mentions`
+      )
+    ),
 
     docxHeading('1. ADKOTM Category Breakdown'),
-    docxTable(['Category', 'Dimension', 'Signals', 'Share', 'Coverage'], overviewRows),
+    docxSubtitle('Share (%) sums to 100.0% (rounded to 0.1%). Decoded Statements reflect ACCEPTED + MANUAL rows; Signal Mentions reflect distinct sub-code tokens.'),
+    docxTable(
+      ['Code', 'Dimension', 'Signal Mentions', 'Share (%)', 'Decoded Statements', 'Interview Reach'],
+      overviewRows.map((row) => row.map((c) => sanitizePdfText(c)))
+    ),
   ];
 
-  if (renderedCharts[0]) children.push(docxChartParagraph(renderedCharts[0].uint8));
+  const c0 = uniqueChartAt(0);
+  if (c0) children.push(docxChartParagraph(c0.uint8));
 
   children.push(docxHeading('2. Gut Health Awareness & Cohort Insights'));
-  if (renderedCharts[1]) children.push(docxChartParagraph(renderedCharts[1].uint8));
+  const c1 = uniqueChartAt(1);
+  if (c1) children.push(docxChartParagraph(c1.uint8));
 
   children.push(
-    docxHeading('3. Product Taxonomy (O · Objects) & Linked Brands [PP1]'),
-    docxTable(['Product Category', 'Interviews', 'Linked Brands [PP1]'], productRows)
+    docxHeading('3. Product Taxonomy (Object (O)) & Linked Brands [PP1]'),
+    docxTable(
+      ['Product Category', 'Interviews & Share', 'Linked Brands [PP1]'],
+      productRows.map((row) => row.map((c) => sanitizePdfText(c)))
+    )
   );
-  if (renderedCharts[2]) children.push(docxChartParagraph(renderedCharts[2].uint8));
+  const c2 = uniqueChartAt(2);
+  if (c2) children.push(docxChartParagraph(c2.uint8));
 
-  if (renderedCharts[3]) {
+  const c3 = uniqueChartAt(3);
+  if (c3) {
     children.push(docxHeading('4. Fieldwork Venue Distribution [IL]'));
-    children.push(docxChartParagraph(renderedCharts[3].uint8));
+    children.push(docxChartParagraph(c3.uint8));
   }
 
   children.push(
-    docxHeading(`5. Verified Cross-Interview Summary Matrix (${verified.length})`),
-    docxTable(['Participant', 'Segment', 'Residential [RL]', 'Venue [IL]', 'Awareness', 'Products [PP]'], summaryRows)
+    docxHeading(`5. Verified Cross-Interview Summary Matrix (${verified.length} Interviews)`),
+    docxTable(
+      ['Participant', 'Participant Role', 'Residential [RL]', 'Venue [IL]', 'Awareness', 'Products [PP]'],
+      summaryRows.map((row) => row.map((c) => sanitizePdfText(c)))
+    )
   );
 
   const doc = new Document({
@@ -409,40 +546,95 @@ export async function exportStep3DocxReport(records: InterviewRecord[]): Promise
 }
 
 export async function exportStep3PdfReport(records: InterviewRecord[]): Promise<void> {
-  const { verified, overviewRows, productRows, summaryRows, chartSpecs } = collectStep3Bundle(records);
+  const {
+    verified,
+    totalDistinctSignals,
+    totalDecodedStatements,
+    overviewRows,
+    productRows,
+    summaryRows,
+    chartSpecs,
+  } = collectStep3Bundle(records);
   const renderedCharts = await Promise.all(chartSpecs.map((spec) => safeRenderChartPng(spec)));
+  const seenChartUrls = new Set<string>();
+  const uniqueChartAt = (idx: number) => {
+    const ch = renderedCharts[idx];
+    if (!ch || !ch.dataUrl || seenChartUrls.has(ch.dataUrl)) return null;
+    seenChartUrls.add(ch.dataUrl);
+    return ch;
+  };
 
   const { doc, y: startY } = createPdfDoc(
     'HaruPlate Malaysia · Step 3 Complete Report',
     'ADKOTM Decode, Theme Insights & Fieldwork Synthesis',
-    `Generated ${dateStamp()} · ${verified.length} Human-Verified Interviews`
+    `Generated ${dateStamp()} · ${verified.length} Verified Interviews · ${totalDecodedStatements} Decoded Statements · ${totalDistinctSignals} Signal Mentions`
   );
 
   let y = startY;
-  y = pdfSectionTitle(doc, '1. ADKOTM Category Breakdown', y);
-  y = pdfAddTable(doc, ['Cat', 'Dimension', 'Signals', 'Share', 'Coverage'], overviewRows, y);
-  if (renderedCharts[0]) y = pdfAddChart(doc, renderedCharts[0].dataUrl, y);
+  y = pdfSectionTitle(
+    doc,
+    '1. ADKOTM Category Breakdown',
+    y,
+    'Share (%) rounded to 0.1% (sum = 100.0%). Signal Mentions = distinct sub-code counts; Decoded Statements = ACCEPTED + MANUAL rows.'
+  );
+  y = pdfAddTable(
+    doc,
+    ['Code', 'Dimension', 'Signal Mentions', 'Share (%)', 'Decoded Stmts', 'Interview Reach'],
+    overviewRows,
+    y,
+    {
+      0: { cellWidth: 16, halign: 'center' },
+      1: { cellWidth: 38 },
+      2: { cellWidth: 28, halign: 'center' },
+      3: { cellWidth: 22, halign: 'center' },
+      4: { cellWidth: 28, halign: 'center' },
+      5: { cellWidth: 50, halign: 'center' },
+    }
+  );
+  const c0 = uniqueChartAt(0);
+  if (c0) y = pdfAddChart(doc, c0.dataUrl, y);
 
-  if (renderedCharts[1]) {
+  const c1 = uniqueChartAt(1);
+  if (c1) {
     y = pdfSectionTitle(doc, '2. Gut Health Awareness by Cohort', y);
-    y = pdfAddChart(doc, renderedCharts[1].dataUrl, y);
+    y = pdfAddChart(doc, c1.dataUrl, y);
   }
 
-  y = pdfSectionTitle(doc, '3. Product Taxonomy (O · Objects) & Linked Brands [PP1]', y);
-  y = pdfAddTable(doc, ['Product Category', 'Interviews', 'Linked Brands [PP1]'], productRows, y);
-  if (renderedCharts[2]) y = pdfAddChart(doc, renderedCharts[2].dataUrl, y);
+  y = pdfSectionTitle(doc, '3. Product Taxonomy (Object (O)) & Linked Brands [PP1]', y);
+  y = pdfAddTable(
+    doc,
+    ['Product Category', 'Interviews & Share', 'Linked Brands [PP1]'],
+    productRows,
+    y,
+    {
+      0: { cellWidth: 48 },
+      1: { cellWidth: 34, halign: 'center' },
+      2: { cellWidth: 100 },
+    }
+  );
+  const c2 = uniqueChartAt(2);
+  if (c2) y = pdfAddChart(doc, c2.dataUrl, y);
 
-  if (renderedCharts[3]) {
-    y = pdfSectionTitle(doc, '4. Fieldwork Venue Distribution [IL]', y);
-    y = pdfAddChart(doc, renderedCharts[3].dataUrl, y);
+  const c3 = uniqueChartAt(3);
+  if (c3) {
+    y = pdfSectionTitle(doc, '4. Fieldwork Venue Distribution [IL]', y, 'Excludes non-interview Meta Data records.');
+    y = pdfAddChart(doc, c3.dataUrl, y);
   }
 
-  y = pdfSectionTitle(doc, `5. Verified Summary Matrix (${verified.length})`, y);
+  y = pdfSectionTitle(doc, `5. Verified Cross-Interview Summary Matrix (${verified.length} Interviews)`, y);
   pdfAddTable(
     doc,
-    ['Participant', 'Segment', 'RL', 'Venue [IL]', 'Awareness', 'Products [PP]'],
+    ['Participant', 'Role', 'RL', 'Venue [IL]', 'Awareness', 'Products [PP]'],
     summaryRows,
-    y
+    y,
+    {
+      0: { cellWidth: 42 },
+      1: { cellWidth: 22 },
+      2: { cellWidth: 24 },
+      3: { cellWidth: 28 },
+      4: { cellWidth: 24, halign: 'center' },
+      5: { cellWidth: 42 },
+    }
   );
 
   doc.save(`HaruPlate-Step3-Decode-Report-${dateStamp()}.pdf`);

@@ -312,7 +312,7 @@ const RoleEmpathyCard: React.FC<RoleEmpathyCardProps> = ({
 
         {bullets.length === 0 ? (
           <p className="text-xs text-[#64748B] italic py-1">
-            No stated signals extracted yet — click + Add to note.
+            No stated signals extracted yet. Click + Add to note.
           </p>
         ) : (
           <ul className="space-y-1.5 text-xs text-[#1E293B] leading-relaxed">
@@ -406,7 +406,7 @@ const RoleEmpathyCard: React.FC<RoleEmpathyCardProps> = ({
                   return (
                     <option key={rec.id} value={rec.id}>
                       {stripRecordingExtension(rec.fileName)}
-                      {hh ? ` — ${hh}` : ''}
+                      {hh ? ` · ${hh}` : ''}
                     </option>
                   );
                 })}

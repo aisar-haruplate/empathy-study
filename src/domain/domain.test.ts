@@ -143,7 +143,7 @@ test('CodingSheetModel manages accept, reject, edit, and span cropping while syn
 test('AdkotmTaxonomy and AdkotmAnalyticsEngine compute coverage ratios and themes cleanly', () => {
   const taxonomy = new AdkotmTaxonomy();
   assert.equal(taxonomy.getAllDimensions().length, 6);
-  assert.equal(taxonomy.getDimensionTheme('O').accentHex, '#F6BEBA');
+  assert.equal(taxonomy.getDimensionTheme('O').accentHex, '#E5B822');
 
   const records: InterviewRecord[] = [
     {

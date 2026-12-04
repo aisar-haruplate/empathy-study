@@ -228,32 +228,32 @@ export const InputSection: React.FC<InputSectionProps> = ({
   };
 
   return (
-    <div className="border-0 bg-[#F2F5F3] dark:bg-[#222926] rounded-[32px] shadow-[0_1px_4px_rgba(30,36,33,0.04)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.24)] p-5 sm:p-7 mb-8">
+    <div className="glass-bento-card rounded-2xl p-5 sm:p-6 mb-6">
       {/* Consolidated Header */}
       <div className="mb-5">
-        <h2 className="font-heading text-2xl sm:text-[28px] font-medium text-[#1C1B1F] tracking-[-0.01em]">
+        <h2 className="font-heading text-xl sm:text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]! tracking-[-0.02em]">
           Upload Interview Recordings &amp; Documents
         </h2>
-        <p className="text-base text-[#444846] mt-1.5 leading-[1.65]">
-          Consolidated upload: Import recordings directly from Google Drive / Shared Drives or upload files and folders from your device.
+        <p className="text-sm sm:text-base text-[#64748B] dark:text-[#94A3B8]! mt-1 leading-relaxed">
+          Import recordings directly from Google Drive / Shared Drives or upload files and folders from your device.
         </p>
       </div>
 
       {/* Two Consolidated Upload Options Side-by-Side */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
         {/* OPTION 1: Google Drive & Shared Drives */}
-        <div className="group rounded-3xl border-0 bg-[#DCE8F7]/65 dark:bg-[#1A201D] p-5 sm:p-6 flex flex-col justify-between shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.32)] hover:shadow-md hover:scale-[1.01] transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
+        <div className="group rounded-2xl border border-[#528BCA]/20 dark:border-white/[0.08]! bg-[#EAF1FA]/60 dark:bg-white/[0.03]! p-5 sm:p-6 flex flex-col justify-between transition-colors duration-150 hover:border-[#528BCA]/40">
           <div>
             <div className="flex items-center justify-between mb-3 gap-2">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-[#528BCA] text-white flex items-center justify-center shadow-xs shrink-0 transition-transform duration-300 group-hover:scale-105">
-                  <HardDrive className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-xl bg-[#528BCA] text-white flex items-center justify-center shrink-0">
+                  <HardDrive className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-heading text-2xl font-medium text-[#1C1B1F] leading-snug">
+                  <h3 className="font-heading text-lg font-semibold text-[#0F172A] dark:text-[#F8FAFC]! leading-snug">
                     Google Drive &amp; Shared Drives
                   </h3>
-                  <span className="text-xs text-[#132B47] font-medium">
+                  <span className="text-xs text-[#234B78] dark:text-[#93C5FD]! font-medium">
                     My Drive · Shared Drives · Shared with Me
                   </span>
                 </div>

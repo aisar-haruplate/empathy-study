@@ -478,40 +478,40 @@ export function buildDynamicEmpathyProfile(
     }
 
     // THINKS: K · Knowledge beliefs & understanding
-    if (dec.knowledge.understandingSummary) thinks.push(dec.knowledge.understandingSummary);
-    if (dec.knowledge.awarenessOnGutHealth) thinks.push(dec.knowledge.awarenessOnGutHealth);
+    if (dec.knowledge?.understandingSummary) thinks.push(dec.knowledge.understandingSummary);
+    if (dec.knowledge?.awarenessOnGutHealth) thinks.push(dec.knowledge.awarenessOnGutHealth);
 
     // FEELS: Product/format preferences & attitude drivers
-    if (dec.objects.productPreference) feels.push(`Prefers ${dec.objects.productPreference}`);
-    if (dec.knowledge.awarenessLevel === 'Aware') {
+    if (dec.objects?.productPreference) feels.push(`Prefers ${dec.objects.productPreference}`);
+    if (dec.knowledge?.awarenessLevel === 'Aware') {
       feels.push('Proactive about digestive & gut health');
-    } else if (dec.knowledge.awarenessLevel === 'Not Aware') {
+    } else if (dec.knowledge?.awarenessLevel === 'Not Aware') {
       feels.push('Relies on everyday meals rather than specialized probiotics');
     }
 
     // DOES: A · Activities & purchasing behaviors
-    if (dec.activities.dailyRoutine) does.push(dec.activities.dailyRoutine);
-    if (dec.activities.foodConsumptionBehaviour) does.push(dec.activities.foodConsumptionBehaviour);
-    if (dec.activities.shoppingBehaviour) does.push(dec.activities.shoppingBehaviour);
-    if (dec.activities.foodPreparation) does.push(dec.activities.foodPreparation);
-    for (const rem of dec.activities.gutHealthRemedies || []) {
+    if (dec.activities?.dailyRoutine) does.push(dec.activities.dailyRoutine);
+    if (dec.activities?.foodConsumptionBehaviour) does.push(dec.activities.foodConsumptionBehaviour);
+    if (dec.activities?.shoppingBehaviour) does.push(dec.activities.shoppingBehaviour);
+    if (dec.activities?.foodPreparation) does.push(dec.activities.foodPreparation);
+    for (const rem of dec.activities?.gutHealthRemedies || []) {
       does.push(rem);
     }
 
     // GAINS: Actions to solve / positive motivations
-    for (const act of dec.objects.actionsToSolve || []) {
+    for (const act of dec.objects?.actionsToSolve || []) {
       gains.push(act);
     }
-    if (dec.objects.productsPurchased) {
+    if (dec.objects?.productsPurchased) {
       gains.push(`Purchases ${dec.objects.productsPurchased}`);
     }
 
     // PAINS: Barriers, symptoms, skepticism, or constraints extracted from real text
     const textBlob = [
-      dec.knowledge.understandingSummary,
-      dec.knowledge.awarenessOnGutHealth,
-      dec.activities.foodConsumptionBehaviour,
-      dec.objects.productPreference,
+      dec.knowledge?.understandingSummary,
+      dec.knowledge?.awarenessOnGutHealth,
+      dec.activities?.foodConsumptionBehaviour,
+      dec.objects?.productPreference,
       ...(dec.evidenceQuotes || []).map((q) => q.quote),
     ]
       .filter(Boolean)

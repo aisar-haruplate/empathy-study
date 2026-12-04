@@ -165,7 +165,7 @@ const ScoreDriverCard: React.FC<ScoreDriverCardProps> = ({
                   new Set(topDrivers.flatMap((d) => d.tierCounts.map((tc) => tc.tier)))
                 );
                 return {
-                  title: `${meta.badge} — ${meta.title}`,
+                  title: `${meta.badge}: ${meta.title}`,
                   subtitle: `Formula Weight: ${weightPct}% · Stacked by Tier`,
                   type: 'stackedBar',
                   labels: topDrivers.map((d) => d.item.label),

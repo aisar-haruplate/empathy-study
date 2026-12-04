@@ -440,6 +440,7 @@ export function exportCompleteStudyToSheets(records: InterviewRecord[]): void {
       const statedIds = new Set<string>();
       for (const g of ds.groups) {
         for (const it of g.items) {
+          if (it.key === '__null__') continue;
           for (const c of it.contributors || []) statedIds.add(c.recordId);
         }
       }
@@ -964,6 +965,7 @@ export function exportStep3CompleteSheets(records: InterviewRecord[]): void {
       const statedIds = new Set<string>();
       for (const g of ds.groups) {
         for (const it of g.items) {
+          if (it.key === '__null__') continue;
           for (const c of it.contributors || []) statedIds.add(c.recordId);
         }
       }
@@ -998,7 +1000,7 @@ export function exportStep3CompleteSheets(records: InterviewRecord[]): void {
 
     for (const param of ADKOTM_PARAMETER_CATALOG) {
       const st = fs[param.key];
-      if (!st || st.status === 'REJECTED' || !st.code) continue;
+      if (!st || (st.status !== 'ACCEPTED' && st.status !== 'MANUAL') || !st.code) continue;
       decodesRows.push([
         stripRecordingExtension(r.fileName),
         param.dimension,

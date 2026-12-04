@@ -80,7 +80,45 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
 
 function truncateLabel(label: string, maxLen = 30): string {
   const clean = String(label || '').trim();
-  return clean.length > maxLen ? `${clean.slice(0, maxLen - 1)}…` : clean;
+  return clean.length > maxLen ? `${clean.slice(0, maxLen - 1)}...` : clean;
+}
+
+/**
+ * Wraps long x-axis labels into clean multi-line arrays for Chart.js so vertical bar
+ * charts display full product/category names without ugly ellipsis clipping.
+ */
+function wrapAxisLabel(label: string, maxCharsPerLine = 15, maxLines = 2): string | string[] {
+  const clean = String(label || '').trim();
+  if (clean.length <= maxCharsPerLine) return clean;
+  const words = clean.split(/\s+/);
+  const lines: string[] = [];
+  let current = '';
+
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= maxCharsPerLine) {
+      current = candidate;
+    } else {
+      if (current) {
+        lines.push(current);
+        current = word;
+      } else {
+        lines.push(word.slice(0, maxCharsPerLine));
+        current = word.slice(maxCharsPerLine);
+      }
+      if (lines.length >= maxLines - 1) {
+        break;
+      }
+    }
+  }
+  const remainingIdx = words.length > 0 ? words.indexOf(current.split(' ')[0]) : -1;
+  if (lines.length >= maxLines - 1 && remainingIdx >= 0) {
+    const tail = current || '';
+    if (tail) lines.push(tail.length > maxCharsPerLine + 4 ? `${tail.slice(0, maxCharsPerLine + 2)}...` : tail);
+  } else if (current) {
+    lines.push(current);
+  }
+  return lines.length > 1 ? lines.slice(0, maxLines) : lines[0] || clean;
 }
 
 /**
@@ -102,7 +140,7 @@ export async function renderStandardChartBlob(
     ? 540
     : isHorizontal
     ? Math.max(460, Math.min(820, 190 + rowCount * 42))
-    : 540;
+    : 580;
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -110,8 +148,11 @@ export async function renderStandardChartBlob(
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
 
-  const displayLabels = spec.labels.map((l) => truncateLabel(l, isHorizontal ? 34 : 22));
+  const displayLabels = isHorizontal || isPieLike
+    ? spec.labels.map((l) => truncateLabel(l, 34))
+    : spec.labels.map((l) => wrapAxisLabel(l, 15, 2));
   const suffix = spec.valueSuffix || '';
+  const isPercentScale = suffix === '%';
 
   const pieTotal = isPieLike
     ? Math.max(
@@ -213,11 +254,13 @@ export async function renderStandardChartBlob(
             if (isHorizontal) {
               ctx.textAlign = 'left';
               ctx.textBaseline = 'middle';
-              ctx.fillText(labelText, bar.x + 8, bar.y);
+              const clampedX = Math.min(chart.chartArea.right + 44, bar.x + 8);
+              ctx.fillText(labelText, clampedX, bar.y);
             } else {
               ctx.textAlign = 'center';
               ctx.textBaseline = 'bottom';
-              ctx.fillText(labelText, bar.x, bar.y - 6);
+              const clampedY = Math.max(chart.chartArea.top + 13, bar.y - 6);
+              ctx.fillText(labelText, bar.x, clampedY);
             }
           });
         });
@@ -334,6 +377,7 @@ export async function renderStandardChartBlob(
               x: {
                 stacked: isStacked,
                 beginAtZero: true,
+                ...(isHorizontal ? { grace: '18%' } : {}),
                 grid: {
                   color: '#F1F5F9',
                   display: isHorizontal,
@@ -342,6 +386,9 @@ export async function renderStandardChartBlob(
                 ticks: {
                   color: '#475569',
                   precision: 0,
+                  autoSkip: false,
+                  maxRotation: 0,
+                  minRotation: 0,
                   font: { family: 'Inter, Roboto, sans-serif', size: 11 },
                 },
                 title: spec.xAxisTitle
@@ -356,6 +403,11 @@ export async function renderStandardChartBlob(
               y: {
                 stacked: isStacked,
                 beginAtZero: true,
+                ...(!isHorizontal
+                  ? isPercentScale
+                    ? { max: 118 }
+                    : { grace: '24%' }
+                  : {}),
                 grid: {
                   color: '#F1F5F9',
                   display: !isHorizontal,
@@ -364,6 +416,15 @@ export async function renderStandardChartBlob(
                 ticks: {
                   color: '#1E293B',
                   precision: 0,
+                  ...(!isHorizontal && isPercentScale
+                    ? {
+                        stepSize: 20,
+                        callback: (value: string | number) => {
+                          const n = Number(value);
+                          return n <= 100 ? `${n}%` : '';
+                        },
+                      }
+                    : {}),
                   font: { family: 'Inter, Roboto, sans-serif', size: 12, weight: 500 },
                 },
                 title: spec.yAxisTitle

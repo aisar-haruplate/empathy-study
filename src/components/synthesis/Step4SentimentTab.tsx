@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import {
   Activity,
   ChevronDown,
@@ -24,6 +25,11 @@ import {
   computeStep4PolarityAnalytics,
   type PolarityBreakdownItem,
 } from '../../lib/step4Sentiment';
+import {
+  AnimatedStatCard,
+  BentoStaggerContainer,
+  GlassShimmerCard,
+} from '../ui/BentoMotion';
 
 interface Step4SentimentTabProps {
   records: InterviewRecord[];
@@ -49,12 +55,12 @@ const POLARITY_STYLES: Record<
   }
 > = {
   Positive: {
-    dot: '#4FA896',
-    bar: '#4FA896',
-    pillBg: 'bg-[#E8F6F2] dark:bg-[#4FA896]/20!',
-    pillText: 'text-[#2F7A6B] dark:text-[#6EE7B7]!',
-    ring: 'ring-2 ring-[#4FA896]/60',
-    activeBg: 'bg-[#E8F6F2]/70 dark:bg-[#4FA896]/15!',
+    dot: '#10B981',
+    bar: '#10B981',
+    pillBg: 'bg-[#ECFDF5] dark:bg-[#10B981]/20!',
+    pillText: 'text-[#047857] dark:text-[#34D399]!',
+    ring: 'ring-2 ring-[#10B981]/60',
+    activeBg: 'bg-[#ECFDF5]/80 dark:bg-[#10B981]/15!',
     symbol: '+',
     subtitle: 'Motivators, trust & acceptance',
   },
@@ -186,10 +192,10 @@ export const Step4SentimentTab: React.FC<Step4SentimentTabProps> = ({
       key={item.key}
       type="button"
       onClick={onToggle}
-      className={`w-full text-left p-3.5 rounded-2xl border-0 transition-all duration-200 cursor-pointer ${
+      className={`w-full text-left p-3.5 rounded-xl border transition-colors duration-150 cursor-pointer ${
         isSelected
-          ? 'bg-[#EAF1FA] dark:bg-[#528BCA]/20! ring-2 ring-[#528BCA]/45'
-          : 'bg-[#F8FAF9] dark:bg-[#222926] hover:bg-[#EFF4F2] dark:hover:bg-[#28312D]'
+          ? 'bg-[#EAF1FA] dark:bg-[#528BCA]/20! border-[#528BCA]/45'
+          : 'bg-[#F5F4EF]/75 dark:bg-white/[0.04]! border-slate-900/[0.06] dark:border-white/[0.08]! hover:bg-[#ECEAE2]/75 dark:hover:bg-white/[0.08]!'
       }`}
     >
       <div className="flex items-start justify-between gap-2 mb-2">
@@ -246,7 +252,19 @@ export const Step4SentimentTab: React.FC<Step4SentimentTabProps> = ({
 
   return (
     <div className="space-y-5 animate-in fade-in duration-300">
-      {/* 1. Overall Polarity KPI Summary Row (3 Glassmorphic Clickable Cards) */}
+      {/* Glassmorphic Shimmer Banner while Gemini Batch Polarity Scoring is Running */}
+      <AnimatePresence>
+        {isScoringAi && (
+          <GlassShimmerCard
+            compact
+            rows={2}
+            title="Analyzing statement sentiment & polarity with Gemini 3.5 Flash-Lite..."
+            subtitle={`Evaluating ${analytics.totalStatements} verified ADKOTM statements across ${analytics.verifiedInterviewCount} interviews`}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* 1. Overall Polarity KPI Summary Row (3 Glassmorphic Animated Stat Cards) */}
       <div className="space-y-2.5">
         {hasLocalFilter && (
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
@@ -318,56 +336,41 @@ export const Step4SentimentTab: React.FC<Step4SentimentTabProps> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <BentoStaggerContainer className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {kpiCards.map(({ polarity, pct, count }) => {
             const cfg = POLARITY_STYLES[polarity];
             const isSelected = selectedPolarity === polarity;
             return (
-              <button
+              <AnimatedStatCard
                 key={polarity}
-                type="button"
-                onClick={() =>
-                  setSelectedPolarity((prev) => (prev === polarity ? 'ALL' : polarity))
+                label={`${polarity} (${cfg.symbol})`}
+                value={pct}
+                suffix="%"
+                secondaryMetric={`of ${analytics.totalStatements} verified`}
+                subLabel={cfg.subtitle}
+                accentDotColor={cfg.dot}
+                isSelected={isSelected}
+                tone={
+                  polarity === 'Positive'
+                    ? 'positive'
+                    : polarity === 'Negative'
+                    ? 'negative'
+                    : 'neutral'
                 }
-                className={`text-left p-5 rounded-3xl border-0 shadow-[0_2px_10px_-2px_rgba(30,36,33,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(0,0,0,0.34)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md cursor-pointer ${
-                  isSelected
-                    ? `${cfg.activeBg} ${cfg.ring}`
-                    : 'bg-white/95 dark:bg-[#1A201D]/95 backdrop-blur-sm'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: cfg.dot }}
-                    />
-                    <span className="font-heading text-sm font-semibold text-[#1B2420] dark:text-[#F1F5F9]">
-                      {polarity} ({cfg.symbol})
-                    </span>
-                  </div>
+                badge={
                   <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${cfg.pillBg} ${cfg.pillText}`}
+                    className={`inline-flex items-center px-2.5 py-1 whitespace-nowrap shrink-0 rounded-full text-[11px] font-semibold leading-none tabular-nums ${cfg.pillBg} ${cfg.pillText}`}
                   >
                     {count} {count === 1 ? 'statement' : 'statements'}
                   </span>
-                </div>
-
-                <div className="mt-3 flex items-baseline gap-2.5">
-                  <span className="font-heading text-3xl font-bold tracking-tight text-[#1B2420] dark:text-[#F8FAFC] tabular-nums">
-                    {pct}%
-                  </span>
-                  <span className="text-xs text-[#64748B] dark:text-[#94A3B8] tabular-nums">
-                    of {analytics.totalStatements} verified
-                  </span>
-                </div>
-
-                <p className="mt-1.5 text-xs text-[#4F5E57] dark:text-[#94A3B8]">
-                  {cfg.subtitle}
-                </p>
-              </button>
+                }
+                onClick={() =>
+                  setSelectedPolarity((prev) => (prev === polarity ? 'ALL' : polarity))
+                }
+              />
             );
           })}
-        </div>
+        </BentoStaggerContainer>
       </div>
 
       {/* 2. Polarity Distribution Overview Card (2/3) + Net Sentiment Pulse (1/3) */}
@@ -552,7 +555,7 @@ export const Step4SentimentTab: React.FC<Step4SentimentTabProps> = ({
                   Polarity by ADKOTM Category
                 </h3>
                 <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                  D, O, T, M, A, K statement split — click to filter table below
+                  D, O, T, M, A, K statement split (click to filter table below)
                 </p>
               </div>
             </div>

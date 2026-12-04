@@ -1,48 +1,52 @@
 @theme {
-  --font-ui: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-ui: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-transcript: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-sans: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-heading: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-heading: 'Roboto', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-hand: 'Reenie Beanie', cursive;
   --leading-relaxed: 1.7;
 }
 
 :root {
-  /* Material You (MD3) Tonal Palette — Green, Blue & Yellow Brand Adaptation */
+  /* HaruPlate Malaysia (Pealet Sdn. Bhd.) — Light Mode Surface & Accent Tokens */
   --md-surface: #FDFCF8;
-  --md-on-surface: #1C1B1F;
-  --md-on-surface-variant: #444846;
+  --md-on-surface: #0F172A;
+  --md-on-surface-variant: #64748B;
+
+  --glass-card-bg: rgba(255, 255, 255, 0.88);
+  --glass-card-border: rgba(15, 23, 42, 0.08);
+  --glass-card-shadow: 0 2px 12px -4px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
 
   --md-primary: #528BCA;
+  --md-primary-cyan: #22d3ee;
   --md-on-primary: #FFFFFF;
   --md-primary-container: #DCE8F7;
   --md-on-primary-container: #132B47;
 
-  --md-secondary: #4FA896;
+  --md-secondary: #10B981;
   --md-secondary-mint: #96D6C7;
   --md-secondary-container: #DDF3ED;
-  --md-on-secondary-container: #133830;
+  --md-on-secondary-container: #065F46;
 
   --md-tertiary: #E5B822;
   --md-tertiary-sunburst: #F7D147;
   --md-tertiary-container: #FDF3C7;
   --md-on-tertiary-container: #3B2E00;
 
-  --md-error: #D97A75;
+  --md-error: #ED5353;
   --md-error-strong: #ED5353;
-  --md-error-container: #FBEAE9;
-  --md-on-error-container: #7A3A36;
+  --md-error-container: #FEF2F2;
+  --md-on-error-container: #991B1B;
 
-  --md-surface-container: #F2F5F3;
-  --md-surface-container-low: #E7ECE9;
-  --md-outline: #727975;
-  --md-outline-variant: #D5DDD8;
+  --md-surface-container: #F5F4EF;
+  --md-surface-container-low: #ECEAE2;
+  --md-outline: #64748B;
+  --md-outline-variant: rgba(15, 23, 42, 0.08);
 
-  /* Typography Role Variables */
-  --font-ui: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-ui: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-transcript: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
-  /* Backward-compatible semantic aliases mapped to MD3 tokens */
+  /* Semantic aliases */
   --bg-canvas: var(--md-surface);
   --bg-surface: var(--md-surface-container);
   --bg-subtle: var(--md-surface-container-low);
@@ -53,8 +57,8 @@
   --ink-muted: var(--md-outline);
 
   --pebble-blush: #F6BEBA;
-  --pebble-blush-tint: #FDF4F3;
-  --pebble-blush-ink: #7A3A36;
+  --pebble-blush-tint: #FEF2F2;
+  --pebble-blush-ink: #991B1B;
 
   --pebble-mint: var(--md-secondary-mint);
   --pebble-mint-tint: var(--md-secondary-container);
@@ -91,15 +95,15 @@
   --doc-h2-size: 1.5rem;
   --doc-h1-size: 2rem;
 
-  /* Material You Motion */
   --md-ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
 @layer base {
-  html,
-  body {
-    max-width: 100vw;
-    overflow-x: hidden;
+  html {
+    /* Reserve permanent scrollbar gutter so opening/closing drawers or switching steps never shifts layout */
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
+    overflow-x: clip;
     width: 100%;
     margin: 0;
     padding: 0;
@@ -107,20 +111,30 @@
     color: var(--md-on-surface);
     font-family: var(--font-sans);
     font-size: 16px;
-    line-height: 1.65;
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Keep top header bar clean in Roboto + Reenie Beanie tagline */
+  body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    margin: 0;
+    padding: 0;
+    background-color: var(--md-surface);
+    color: var(--md-on-surface);
+    font-family: var(--font-sans);
+  }
+
   header {
     font-family: var(--font-heading);
   }
 
   #root {
-    max-width: 100vw;
-    overflow-x: hidden;
     width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
     min-height: 100vh;
   }
 
@@ -134,88 +148,156 @@
     letter-spacing: -0.01em;
   }
 
+  /* Accessible interaction affordances (R-39) */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  label[for],
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
   button:focus-visible,
   a:focus-visible,
   input:focus-visible,
   textarea:focus-visible,
-  select:focus-visible {
+  select:focus-visible,
+  [role="button"]:focus-visible,
+  [role="tab"]:focus-visible,
+  [role="switch"]:focus-visible {
     outline: 2px solid var(--md-primary);
     outline-offset: 2px;
   }
+
+  table td,
+  table th {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
-/* Material You Elevation & Surface Utilities */
+/* Elevation & Surface Utilities */
 .shadow-studio {
-  box-shadow: 0 2px 10px -2px rgba(30, 36, 33, 0.06);
+  box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.06);
 }
 
 .md3-card {
-  background-color: var(--md-surface-container);
-  border: 0;
-  border-radius: 24px;
-  box-shadow: 0 1px 4px rgba(30, 36, 33, 0.04);
-  transition: transform 300ms var(--md-ease-standard), box-shadow 300ms var(--md-ease-standard), background-color 300ms var(--md-ease-standard);
+  background-color: var(--glass-card-bg);
+  border: 1px solid var(--glass-card-border);
+  border-radius: 16px;
+  box-shadow: var(--glass-card-shadow);
+}
+
+.md3-card-interactive {
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .md3-card-interactive:hover {
-  transform: scale(1.01);
-  box-shadow: 0 8px 20px -4px rgba(28, 27, 31, 0.1), 0 2px 6px -1px rgba(28, 27, 31, 0.05);
+  border-color: rgba(82, 139, 202, 0.28);
+  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.09);
 }
 
 .md3-field {
-  background-color: var(--md-surface-container-low);
+  background-color: #FFFFFF;
   color: var(--md-on-surface);
-  border: none;
-  border-bottom: 2px solid var(--md-outline);
-  border-top-left-radius: 0.75rem;
-  border-top-right-radius: 0.75rem;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-  transition: border-color 200ms var(--md-ease-standard), background-color 200ms var(--md-ease-standard);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 0.75rem;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .md3-field:focus {
   outline: none;
-  border-bottom-color: var(--md-primary);
-  background-color: #DFE7E3;
+  border-color: var(--md-primary);
+  box-shadow: 0 0 0 3px rgba(82, 139, 202, 0.16);
 }
 
 .md3-btn-primary {
   background-color: var(--md-primary);
   color: var(--md-on-primary);
   border-radius: 9999px;
-  min-height: 44px;
+  min-height: 40px;
   font-size: 0.875rem;
-  font-weight: 500;
-  transition: all 250ms var(--md-ease-standard);
+  font-weight: 600;
+  transition: background-color 180ms ease, transform 120ms ease;
 }
 
-.md3-btn-primary:hover {
-  background-color: rgba(82, 139, 202, 0.9);
-  box-shadow: 0 4px 12px -2px rgba(82, 139, 202, 0.35);
+.md3-btn-primary:hover:not(:disabled) {
+  background-color: #4178B6;
 }
 
-.md3-btn-primary:active {
-  background-color: rgba(82, 139, 202, 0.8);
-  transform: scale(0.95);
+.md3-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .md3-btn-tonal {
   background-color: var(--md-secondary-container);
   color: var(--md-on-secondary-container);
   border-radius: 9999px;
-  min-height: 44px;
+  min-height: 40px;
   font-size: 0.875rem;
-  font-weight: 500;
-  transition: all 250ms var(--md-ease-standard);
+  font-weight: 600;
+  transition: background-color 180ms ease, transform 120ms ease;
 }
 
-.md3-btn-tonal:hover {
-  background-color: rgba(150, 214, 199, 0.5);
+.md3-btn-tonal:hover:not(:disabled) {
+  background-color: rgba(150, 214, 199, 0.55);
 }
 
-.md3-btn-tonal:active {
-  transform: scale(0.95);
+.md3-btn-tonal:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Standardized Surface Card (glass blur reserved strictly for sticky header + Copilot drawer per R-10) */
+.glass-bento-card {
+  background-color: var(--glass-card-bg);
+  border: 1px solid var(--glass-card-border);
+  box-shadow: var(--glass-card-shadow);
+}
+
+.glass-chrome-surface {
+  background-color: rgba(253, 252, 248, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--glass-card-border);
+  box-shadow: var(--glass-card-shadow);
+}
+
+.bento-hero-gradient {
+  background: linear-gradient(135deg, #528BCA 0%, #3E76B8 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.18);
+}
+
+@keyframes bento-shimmer-sweep {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.bento-shimmer-bar {
+  background: linear-gradient(
+    90deg,
+    rgba(82, 139, 202, 0.1) 0%,
+    rgba(34, 211, 238, 0.22) 50%,
+    rgba(82, 139, 202, 0.1) 100%
+  );
+  background-size: 200% 100%;
+  animation: bento-shimmer-sweep 1.8s ease-in-out infinite;
 }
 
 /* Reserved strictly for the top header tagline ("family habits, decoded into better food") */

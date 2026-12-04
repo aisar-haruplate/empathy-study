@@ -4,7 +4,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'mint' | 'destructive';
 export type ButtonSize = 'md' | 'sm' | 'icon';
 
 const BASE_CLASSES =
-  'rounded-full border-0 inline-flex items-center justify-center gap-2 font-heading font-medium whitespace-nowrap cursor-pointer transition-all duration-200 select-none active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none';
+  'rounded-full inline-flex items-center justify-center gap-2 font-heading font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 select-none active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed';
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
   md: 'h-9 px-4 text-sm',
@@ -14,13 +14,13 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#528BCA] text-white shadow-[0_2px_10px_rgba(82,139,202,0.32)] hover:bg-[#467BB8]',
+    'border-0 bg-[#528BCA] text-white hover:bg-[#4178B6]',
   secondary:
-    'bg-white dark:bg-white/[0.05] dark:backdrop-blur-xl text-[#1E2421] dark:text-[#F1F5F9] shadow-[0_1px_4px_rgba(30,36,33,0.08)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.3)] hover:bg-[#F2F5F3] dark:hover:bg-white/[0.09]',
+    'border border-slate-900/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#F5F4EF] dark:hover:bg-white/[0.1]',
   mint:
-    'bg-[#E8F6F2] dark:bg-[#22d3ee]/12 text-[#2F7A6B] dark:text-[#22d3ee] shadow-[0_1px_4px_rgba(79,168,150,0.16)] dark:shadow-[0_0_16px_rgba(34,211,238,0.14)] hover:bg-[#D9EFE9] dark:hover:bg-[#22d3ee]/20',
+    'border border-[#10B981]/20 bg-[#E8F6F2] dark:bg-[#10B981]/14 text-[#065F46] dark:text-[#6EE7B7] hover:bg-[#D9EFE9] dark:hover:bg-[#10B981]/22',
   destructive:
-    'bg-[#FBECEB] dark:bg-[#ef4444]/12 text-[#C85A54] dark:text-[#ef4444] shadow-[0_1px_4px_rgba(217,122,117,0.16)] hover:bg-[#F6DCDA] dark:hover:bg-[#ef4444]/20',
+    'border border-[#ED5353]/25 bg-[#FEF2F2] dark:bg-[#ED5353]/14 text-[#991B1B] dark:text-[#FCA5A5] hover:bg-[#FEE2E2] dark:hover:bg-[#ED5353]/22',
 };
 
 /**

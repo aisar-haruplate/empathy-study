@@ -6,6 +6,10 @@ import {
   buildProductBriefPolaritySummary,
   scoreStatementHeuristic,
 } from '../../src/lib/step4Sentiment';
+import {
+  buildHaruplateRdReport,
+  type HaruplateRdReport,
+} from '../../src/utils/rdReportBuilder';
 import type {
   ADKOTMDimensionKey,
   SentimentPolarity,
@@ -17,8 +21,9 @@ import type {
 export const crossAnalysisRouter = Router();
 const router = crossAnalysisRouter;
 
-// In-memory latest Step 4 polarity cache for GET /api/export/product-brief
+// In-memory latest Step 4 polarity + canonical 6-section R&D report cache for GET /api/export/product-brief
 let latestPolarityBriefSnapshot: ReturnType<typeof buildProductBriefPolaritySummary> | null = null;
+let latestRdReportSnapshot: HaruplateRdReport | null = null;
 const serverPolarityCache: StatementPolarityMap = {};
 
 /**
@@ -765,9 +770,14 @@ ${compactLines}`;
     }
 
     if (verifiedRecords.length > 0) {
-      latestPolarityBriefSnapshot = buildProductBriefPolaritySummary(verifiedRecords, {
+      const mergedPolarity = {
         ...serverPolarityCache,
         ...results,
+      };
+      latestPolarityBriefSnapshot = buildProductBriefPolaritySummary(verifiedRecords, mergedPolarity);
+      latestRdReportSnapshot = buildHaruplateRdReport({
+        records: verifiedRecords,
+        polarityMap: mergedPolarity,
       });
     }
 
@@ -784,14 +794,20 @@ ${compactLines}`;
 });
 
 /**
- * MODULE 4: R&D Product Brief Bridge (GET / POST)
- * Exposes Overall Polarity %, ADKOTM Category & Product/Brand Polarity breakdown,
- * and statement-level Positive / Neutral / Negative rows.
+ * MODULE 4: Canonical R&D Product Brief Bridge (GET / POST)
+ * Returns the canonical 6-section `HaruplateRdReport` (`schemaVersion: "haruplate-rd-v1"`)
+ * alongside `polaritySummary` for R&D Studio ingestion.
  */
 router.get('/api/export/product-brief', (_req: Request, res: Response) => {
+  const rdReport =
+    latestRdReportSnapshot ||
+    buildHaruplateRdReport({ records: [] });
+
   return res.json({
     success: true,
-    generatedAt: new Date().toISOString(),
+    generatedAt: rdReport.generatedAt,
+    schemaVersion: rdReport.schemaVersion,
+    rdReport,
     polaritySummary: latestPolarityBriefSnapshot || {
       overall: {
         verifiedInterviews: 0,
@@ -819,17 +835,28 @@ router.get('/api/export/product-brief', (_req: Request, res: Response) => {
 router.post('/api/export/product-brief', (req: Request, res: Response) => {
   try {
     const records = Array.isArray(req.body?.records) ? req.body.records : [];
+    const formulas = Array.isArray(req.body?.formulas) ? req.body.formulas : undefined;
+    const activeFormula = req.body?.activeFormula || undefined;
     const clientMap: StatementPolarityMap =
       req.body?.polarityMap && typeof req.body.polarityMap === 'object'
         ? req.body.polarityMap
         : {};
     const mergedMap: StatementPolarityMap = { ...serverPolarityCache, ...clientMap };
     const summary = buildProductBriefPolaritySummary(records, mergedMap);
+    const rdReport = buildHaruplateRdReport({
+      records,
+      formulas,
+      activeFormula,
+      polarityMap: mergedMap,
+    });
     latestPolarityBriefSnapshot = summary;
+    latestRdReportSnapshot = rdReport;
 
     return res.json({
       success: true,
-      generatedAt: new Date().toISOString(),
+      generatedAt: rdReport.generatedAt,
+      schemaVersion: rdReport.schemaVersion,
+      rdReport,
       polaritySummary: summary,
     });
   } catch (err: any) {
